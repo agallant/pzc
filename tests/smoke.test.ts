@@ -194,6 +194,27 @@ describe.skipIf(!chrome && !process.env.CI)('the built app in a real browser', (
     await banner.waitFor();
   }, 30_000);
 
+  it('takes a weekly walk, and spends a free continue on a lost run', async () => {
+    await page.evaluate(() => {
+      const walk = { required: 200, pure: 0, zombie: 0, level: 3, seed: 5, score: 40, lock: null };
+      localStorage.setItem('pzc:save:v1', JSON.stringify({ run: { level: 3, score: 900, continues: 1 }, walk, week: { passes: 1 } }));
+    });
+    await page.reload();
+    await tap('Walk to continue (0/200)');
+    await tap('Use a free continue (1 left, earned by walking)');
+    await page.getByText('Commute #3').waitFor();
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('pzc:save:v1') ?? '{}'));
+    expect(saved).toMatchObject({ walk: null, run: { level: 3, score: 900, continues: 2 }, week: { passes: 0 } });
+    await page.reload();
+    await tap(/^Weekly walk/);
+    await tap('Lock my phone and walk');
+    await heading('Lock it and go');
+    await tap('Check in');
+    await heading('No steps this time');
+    await tap('Menu');
+    await heading(/Phone Zombies/);
+  }, 30_000);
+
   it('measures the walking pace from motion events', async () => {
     await page.context().grantPermissions(['accelerometer', 'gyroscope']);
     await tap('Settings');

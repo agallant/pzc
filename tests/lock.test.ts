@@ -31,6 +31,17 @@ function walkRecord(): WalkRecord {
 
 afterEach(() => vi.unstubAllGlobals());
 
+describe('strolls', () => {
+  it('keep every step, while a walk for a continue stops at what it needs', async () => {
+    for (const [stroll, expected] of [[true, 700], [undefined, 100]] as const) {
+      const walk: WalkRecord = { ...walkRecord(), ...(stroll ? { stroll } : {}) };
+      walk.lock = { at: 0, hiddenAt: null, hiddenMs: 10 * 60_000, locate: false, fix: null };
+      await checkIn(walk, TYPICAL, 10 * 60_000);
+      expect(walk.pure).toBe(expected);
+    }
+  });
+});
+
 describe('lock races', () => {
   it('beginLock reports a lock cancelled while its first fix was pending', async () => {
     const pending = fakeGeolocation();

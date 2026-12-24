@@ -5,6 +5,7 @@ import { PERSONAS } from '../game/personas';
 import { MAX_ATTEMPTS, type Attempt } from '../game/playlog';
 import type { Fix } from '../walk/credit';
 import { cleanCadence, cleanHeight, type Gait } from '../walk/gait';
+import { freshWeek, MAX_PASSES, type Week } from '../walk/week';
 
 export interface Settings {
   sound: boolean;
@@ -32,6 +33,8 @@ export interface LockRecord {
 
 /** The walk that earns a continue. Survives closing the app. */
 export interface WalkRecord {
+  /** A walk taken for its own sake, towards the weekly goal, with no commute waiting on it. */
+  stroll?: true;
   required: number;
   /** Pure steps so far: no phone use, not looking at the screen. */
   pure: number;
@@ -87,6 +90,7 @@ export interface Save {
   settings: Settings;
   /** The player's own walking pace and height, if they gave them. */
   gait: Gait;
+  week: Week;
 }
 
 const KEY = 'pzc:save:v1';
@@ -106,6 +110,7 @@ function fresh(): Save {
     walk: null,
     settings: { sound: true, haptics: true, leftHanded: false, bigControls: false, largeText: false, music: true },
     gait: { cadence: null, heightCm: null },
+    week: freshWeek(),
   };
 }
 
@@ -139,6 +144,7 @@ function walk(raw: unknown): WalkRecord | null {
     };
   }
   return {
+    ...(w.stroll === true ? { stroll: true as const } : {}),
     required,
     pure: Math.min(required, num(w.pure, 0)),
     zombie: num(w.zombie, 0),
@@ -242,6 +248,12 @@ function sane(raw: unknown): Save {
       music: r.settings?.music !== false,
     },
     gait: { cadence: cleanCadence(r.gait?.cadence), heightCm: cleanHeight(r.gait?.heightCm) },
+    week: {
+      monday: day(r.week?.monday),
+      steps: num(r.week?.steps, 0),
+      rewarded: r.week?.rewarded === true,
+      passes: Math.min(MAX_PASSES, num(r.week?.passes, 0)),
+    },
   };
 }
 

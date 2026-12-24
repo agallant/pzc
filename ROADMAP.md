@@ -67,6 +67,8 @@ two modes and let the player pick:
 - Done: a result picture and a challenge link (`src/game/challenge.ts`). The link holds the exact commute and
   the score to beat in the URL fragment, so nothing reaches a server. Challenges never touch the run or the
   streak. Bump `LEVEL_VERSION` when a seed stops giving the same commute.
+- Done: a weekly walking goal (2000 real steps from Monday to Sunday) that earns one free continue, and strolls you can
+  take without a lost run.
 - Six city looks so far: Tokyo, Seoul, China, Germany, Sweden and the Netherlands, each with its own colours and
   local-language signs. More can follow.
 

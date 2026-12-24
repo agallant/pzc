@@ -357,7 +357,7 @@ h2 {
   align-items: center;
   gap: 14px;
   min-height: 52px;
-  padding: 0 14px;
+  padding: 6px 14px;
   border-radius: 14px;
   background: var(--panel-2);
   font-size: 1.0625rem;

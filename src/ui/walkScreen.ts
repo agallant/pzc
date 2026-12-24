@@ -5,7 +5,7 @@ const STATUS: Record<LiveView['phase'], string> = {
   walking: 'Walking. Keep it up!',
   looking: 'ZOMBIE ALERT. Steps do not count while you look at me or touch me.',
   noSensor: 'No motion data. This browser is not sharing its sensors. Go back and use "Lock my phone and walk".',
-  done: 'You walked it off. Phone out, commuter.',
+  done: 'You walked it off. Well done, commuter.',
 };
 
 /**
@@ -24,6 +24,7 @@ export class WalkScreen {
   private onDone: () => void = () => {};
   private phase: LiveView['phase'] = 'starting';
   private lastBucket = -1;
+  private doneLabel = 'Back to the commute';
 
   constructor(parent: HTMLElement) {
     this.root.className = 'walkview';
@@ -41,7 +42,8 @@ export class WalkScreen {
     parent.append(this.root);
   }
 
-  show(onStop: () => void, onDone: () => void): void {
+  show(onStop: () => void, onDone: () => void, doneLabel: string): void {
+    this.doneLabel = doneLabel;
     this.onStop = onStop;
     this.onDone = onDone;
     this.note.textContent = '';
@@ -66,7 +68,7 @@ export class WalkScreen {
     this.zombie.textContent = v.zombie > 0 ? `Zombie steps: ${v.zombie} (not counted)` : '';
     if (v.note) this.note.textContent = v.note;
     this.awake.textContent = v.awake ? '' : 'This browser would not keep the screen awake. If it dims, raise your auto-lock time, or use "Lock my phone and walk".';
-    this.button.textContent = v.phase === 'done' ? 'Back to the commute' : 'Stop walking';
+    this.button.textContent = v.phase === 'done' ? this.doneLabel : 'Stop walking';
     this.button.classList.toggle('primary', v.phase === 'done');
     // A faint buzz every 25 pure steps, so you know it is working without looking.
     const bucket = Math.floor(v.pure / 25);

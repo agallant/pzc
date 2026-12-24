@@ -364,6 +364,13 @@ function onEvent(e: GameEvent): void {
       sfx.play('trainLeft');
       hud.say('You missed it! Next train in 25 seconds', 2.6);
       break;
+    case 'announcement':
+      sfx.play('announce');
+      hud.say('Platform change! Everyone but you is about to turn round', 2.8);
+      break;
+    case 'crowdTurns':
+      sfx.play('ping');
+      break;
     case 'exhausted':
       hud.say('Out of breath!', 1.4);
       break;

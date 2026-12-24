@@ -69,6 +69,9 @@ two modes and let the player pick:
   streak. Bump `LEVEL_VERSION` when a seed stops giving the same commute.
 - Done: a weekly walking goal (2000 real steps from Monday to Sunday) that earns one free continue, and strolls you can
   take without a lost run.
+- Done: new things to learn after the basics. Prams from commute 7 (slow, twice the room), headphone dancers from
+  9 (a regular zigzag) and, from 10, a loudspeaker announcement that turns the whole hall round after a warning.
+  They replace ordinary zombies, and the bot's win rates on commutes 7 to 18 did not move (about 30% before and after).
 - Six city looks so far: Tokyo, Seoul, China, Germany, Sweden and the Netherlands, each with its own colours and
   local-language signs. More can follow.
 
@@ -93,8 +96,7 @@ two modes and let the player pick:
   In headless Chromium, drawing 40 zombie glows went from about 0.9 ms to 0.2 ms a frame; that is software
   rendering, so treat it as direction only.
   Checked in a headless browser at 1024x768, 768x1024 and 667x375: menus and the game fit, and Settings
-  now uses two columns on short landscape screens. Still to check on real tablets and phones. Bot follow-up: its red-light heading reflection is not scored
-  against zombies and walls (`tests/bot.ts`), which can slightly skew the measurement.
+  now uses two columns on short landscape screens. Still to check on real tablets and phones.
 
 ## Real-device checklist
 

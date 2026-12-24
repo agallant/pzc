@@ -1,4 +1,4 @@
-type SfxName = 'hit' | 'coin' | 'coffee' | 'nearMiss' | 'ping' | 'honk' | 'win' | 'dead' | 'trainLeft' | 'tap' | 'lift' | 'wrong' | 'groan';
+type SfxName = 'hit' | 'coin' | 'coffee' | 'nearMiss' | 'ping' | 'honk' | 'win' | 'dead' | 'trainLeft' | 'tap' | 'lift' | 'wrong' | 'groan' | 'announce';
 
 interface Tone {
   type: OscillatorType;
@@ -48,6 +48,12 @@ const SFX: Record<SfxName, Tone[]> = {
   wrong: [
     { type: 'square', from: 180, dur: 0.18, gain: 0.2 },
     { type: 'square', from: 140, at: 0.2, dur: 0.3, gain: 0.2 },
+  ],
+  // Bing, bong, bing: the station loudspeaker clearing its throat.
+  announce: [
+    { type: 'sine', from: 659, dur: 0.45, gain: 0.3 },
+    { type: 'sine', from: 523, at: 0.35, dur: 0.45, gain: 0.3 },
+    { type: 'sine', from: 784, at: 0.7, dur: 0.6, gain: 0.3 },
   ],
   tap: [{ type: 'square', from: 520, dur: 0.04, gain: 0.1 }],
   // A low, slightly out-of-tune wobble: a zombie that has just noticed its battery is at 3%.

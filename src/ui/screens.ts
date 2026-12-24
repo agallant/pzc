@@ -4,6 +4,7 @@ import { MODIFIERS } from '../game/modifiers';
 import { OUTFITS, isUnlocked } from '../game/outfits';
 import { PERSONAS } from '../game/personas';
 import { playtestReport, summarize } from '../game/playlog';
+import { ANNOUNCEMENTS_FROM, DANCERS_FROM, PRAMS_FROM } from '../game/level';
 import type { Level } from '../game/types';
 import type { Result } from '../game/sim';
 import type { Run, Save, Settings, WalkRecord } from '../platform/storage';
@@ -78,12 +79,18 @@ const TIPS = [
   'Grab the coffee for a speed boost and a full tank.',
   'Stairs are slow and tiring. Escalators are fast, until someone stands on the left. The lift is slow but sure, if it works.',
   'Signs point the way to your platform. Some are in the local language only, and some are missing. A coloured line on the floor may help.',
+  'Prams are slow, but they take up twice the room. Go round early.',
+  'Anyone in pink headphones zigzags to the beat, one step each way. Learn the rhythm.',
+  'When the loudspeaker chimes, the whole hall is about to turn round. Your platform has not changed.',
 ];
 
 function tipFor(level: Level): string {
   if (level.persona !== 'commuter') return PERSONAS[level.persona].blurb;
   if (level.number === 2) return TIPS[6] as string;
   if (level.number === 3) return TIPS[7] as string;
+  if (level.number === PRAMS_FROM) return TIPS[8] as string;
+  if (level.number === DANCERS_FROM) return TIPS[9] as string;
+  if (level.number === ANNOUNCEMENTS_FROM) return TIPS[10] as string;
   if (level.signMode === 'missing') return 'Signs can go missing. Look for a coloured guidance line on the floor, or pick by elimination.';
   return TIPS[(level.number - 1) % TIPS.length] as string;
 }

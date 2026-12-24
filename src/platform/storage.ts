@@ -1,5 +1,7 @@
 import { topRuns, type RunRecord } from '../game/leaderboard';
 import { OUTFITS, isUnlocked } from '../game/outfits';
+import { PERSONAS } from '../game/personas';
+import { MAX_ATTEMPTS, type Attempt } from '../game/playlog';
 import type { Fix } from '../walk/credit';
 
 export interface Settings {
@@ -76,6 +78,8 @@ export interface Save {
   highScore: number;
   /** The best finished runs, highest score first. */
   runs: RunRecord[];
+  /** How recent commutes went, for the playtest report. Oldest first. */
+  log: Attempt[];
   stars: Record<number, number>;
   walk: WalkRecord | null;
   settings: Settings;
@@ -93,6 +97,7 @@ function fresh(): Save {
     bestLevel: 0,
     highScore: 0,
     runs: [],
+    log: [],
     stars: {},
     walk: null,
     settings: { sound: true, haptics: true, leftHanded: false, bigControls: false, largeText: false, music: true },
@@ -148,6 +153,30 @@ function runs(raw: unknown, day: (v: unknown) => string | null): RunRecord[] {
   return topRuns(list);
 }
 
+function attempts(raw: unknown): Attempt[] {
+  if (!Array.isArray(raw)) return [];
+  const list: Attempt[] = [];
+  for (const item of raw.slice(-MAX_ATTEMPTS)) {
+    if (typeof item !== 'object' || item === null) continue;
+    const a = item as Partial<Attempt>;
+    if (a.outcome !== 'won' && a.outcome !== 'lost' && a.outcome !== 'quit') continue;
+    list.push({
+      level: Math.max(1, num(a.level, 1)),
+      outcome: a.outcome,
+      daily: a.daily === true,
+      persona: typeof a.persona === 'string' && Object.hasOwn(PERSONAS, a.persona) ? a.persona : 'commuter',
+      hearts: num(a.hearts, 0),
+      zombie: num(a.zombie, 0),
+      car: num(a.car, 0),
+      train: num(a.train, 0),
+      seconds: num(a.seconds, 0),
+      limit: num(a.limit, 0),
+      progress: Math.min(100, num(a.progress, 0)),
+    });
+  }
+  return list;
+}
+
 function sane(raw: unknown): Save {
   const base = fresh();
   if (typeof raw !== 'object' || raw === null) return base;
@@ -193,6 +222,7 @@ function sane(raw: unknown): Save {
     bestLevel: num(r.bestLevel, 0),
     highScore: num(r.highScore, 0),
     runs: runs(r.runs, day),
+    log: attempts(r.log),
     stars,
     walk: walk(r.walk),
     settings: {

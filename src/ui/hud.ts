@@ -31,6 +31,7 @@ export class Hud {
   private toast = el('div', 'toast');
   private last: Record<string, string> = {};
   private readonly messages = new Toast();
+  private lastShown = 0;
 
   constructor(root: HTMLElement) {
     this.root = root;
@@ -106,8 +107,10 @@ export class Hud {
 
   private showMessage(): void {
     const text = this.messages.text;
+    // Written once per message, even if the words are the same, so a screen reader reads a repeat too.
     // The old text stays while it fades out.
-    if (text !== null && this.toast.textContent !== text) this.toast.textContent = text;
+    if (text !== null && this.messages.shown !== this.lastShown) this.toast.textContent = text;
+    this.lastShown = this.messages.shown;
     this.toast.classList.toggle('show', text !== null);
   }
 

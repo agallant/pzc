@@ -12,6 +12,8 @@ export class Toast {
   private now: Message | null = null;
   private urgent = false;
   private waiting: Message | null = null;
+  /** Goes up with every message shown, so a repeat of the same words still counts as a new one. */
+  shown = 0;
 
   get text(): string | null {
     return this.now?.text ?? null;
@@ -24,6 +26,7 @@ export class Toast {
     }
     this.now = { text, seconds };
     this.urgent = urgent;
+    this.shown++;
   }
 
   tick(dt: number): void {
@@ -31,6 +34,7 @@ export class Toast {
     this.now.seconds -= dt;
     if (this.now.seconds > 0) return;
     this.now = this.waiting;
+    if (this.now) this.shown++;
     this.waiting = null;
     this.urgent = false;
   }

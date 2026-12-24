@@ -3,6 +3,7 @@ import { challengeHash, parseChallenge, type Challenge } from './game/challenge'
 import { dailyLevelNumber, dailyModifier, dailySeed, dayKey, recordDaily } from './game/daily';
 import { nearestWithin } from './game/groan';
 import { recordRun } from './game/leaderboard';
+import { cueFor } from './game/cues';
 import { dangerLevel } from './game/danger';
 import { generateLevel } from './game/level';
 import type { ModifierId } from './game/modifiers';
@@ -49,6 +50,10 @@ function applyControlPrefs(): void {
   hudRoot.classList.toggle('left-handed', save.settings.leftHanded);
   hudRoot.classList.toggle('big-controls', save.settings.bigControls);
   document.documentElement.classList.toggle('large-text', save.settings.largeText);
+  hudRoot.classList.toggle('one-handed', save.settings.oneHanded);
+  document.documentElement.classList.toggle('color-safe', save.settings.colorSafe);
+  fx.colorSafe = save.settings.colorSafe;
+  controls.doubleTapRun = save.settings.oneHanded;
   controls.stickScale = save.settings.bigControls ? 1.3 : 1;
   fx.stickScale = controls.stickScale;
 }
@@ -284,7 +289,7 @@ function beginPlaying(): void {
   mode = 'playing';
   controls.enabled = true;
   acc = 0;
-  hud.say(`Platform ${level.platform}, Car ${level.car}: find the green door`, 2.6);
+  hud.say(`Platform ${level.platform}, Car ${level.car}: find the ${save.settings.colorSafe ? 'blue' : 'green'} door${save.settings.oneHanded && game.persona.canSprint ? '. Double-tap and hold to run' : ''}`, 2.6);
 }
 
 function resumePlaying(): void {
@@ -696,6 +701,8 @@ let acc = 0;
 let last = performance.now();
 /** Seconds until the nearest zombie next groans. */
 let groanIn = 5;
+/** Seconds until the next sign, crossing or door cue may sound. */
+let cueIn = 0;
 const GROAN_RANGE = 6;
 function frame(now: number): void {
   if (mode === 'walk') {
@@ -716,6 +723,14 @@ function frame(now: number): void {
       game.events.length = 0;
     }
     hud.update(game, dt);
+    if (game.status === 'playing' && save.settings.audioCues) {
+      cueIn -= dt;
+      if (cueIn <= 0) {
+        const cue = cueFor(game);
+        if (cue) sfx.play(cue.name, cue.pan);
+        cueIn = cue?.gap ?? 0.2;
+      }
+    }
     if (game.status === 'playing') {
       groanIn -= dt;
       if (groanIn <= 0) {

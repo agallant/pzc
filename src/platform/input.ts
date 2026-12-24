@@ -2,6 +2,11 @@ import type { Input } from '../game/sim';
 
 const STICK_RADIUS = 56;
 const DEAD_ZONE = 6;
+/** A second touch this soon after the last one lifted, and this close to it, is a double tap. */
+const DOUBLE_TAP_MS = 320;
+const DOUBLE_TAP_PX = 70;
+/** Only a quick touch can be the first tap, so letting go of a long drag and grabbing again does not run. */
+const TAP_MS = 250;
 
 
 export interface StickView {
@@ -21,6 +26,11 @@ export class Controls {
   enabled = false;
   /** Multiplier for the joystick's reach, for the larger-controls setting. */
   stickScale = 1;
+  /** One-handed play: tap, then touch again and drag, to run. */
+  doubleTapRun = false;
+  private stickRun = false;
+  private downAt = 0;
+  private lastTap = { at: -Infinity, x: 0, y: 0 };
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     canvas.addEventListener('pointerdown', this.onDown);
@@ -51,6 +61,7 @@ export class Controls {
   }
 
   release(): void {
+    this.stickRun = false;
     this.pointerId = null;
     this.stick.active = false;
     this.sprintHeld = false;
@@ -81,7 +92,7 @@ export class Controls {
         dy = ky / m;
       }
     }
-    const sprint = this.enabled && (this.sprintHeld || this.keys.has('shift') || this.keys.has(' '));
+    const sprint = this.enabled && (this.sprintHeld || this.stickRun || this.keys.has('shift') || this.keys.has(' '));
     return { dx, dy, sprint };
   }
 
@@ -90,6 +101,9 @@ export class Controls {
     e.preventDefault();
     this.pointerId = e.pointerId;
     this.canvas.setPointerCapture(e.pointerId);
+    this.downAt = e.timeStamp;
+    const tap = this.lastTap;
+    this.stickRun = this.doubleTapRun && e.timeStamp - tap.at < DOUBLE_TAP_MS && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < DOUBLE_TAP_PX;
     const s = this.stick;
     s.active = true;
     s.ox = s.x = e.clientX;
@@ -115,6 +129,8 @@ export class Controls {
     if (e.pointerId !== this.pointerId) return;
     this.pointerId = null;
     this.stick.active = false;
+    this.stickRun = false;
+    if (e.timeStamp - this.downAt < TAP_MS) this.lastTap = { at: e.timeStamp, x: e.clientX, y: e.clientY };
   };
 
   private onKey = (down: boolean) => (e: KeyboardEvent) => {

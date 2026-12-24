@@ -20,6 +20,12 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+/* Blue and orange in place of green and red, on the menus and the HUD. */
+html.color-safe {
+  --green: #6cc0ff;
+  --danger: #ff9a4d;
+}
+
 html.large-text {
   font-size: 125%;
 }
@@ -369,6 +375,7 @@ h2 {
   overflow-wrap: anywhere;
 }
 .toggle input {
+  flex: none;
   width: 26px;
   height: 26px;
   accent-color: var(--accent);
@@ -693,4 +700,20 @@ h2 {
   width: 104px;
   height: 104px;
   font-size: 1.5rem;
+}
+
+/* One-handed: no run button to stretch for, and pause sits where the thumb already is. */
+.hud.one-handed .sprint {
+  display: none;
+}
+.hud.one-handed .icon-btn {
+  position: absolute;
+  right: calc(var(--safe-right) + 18px);
+  bottom: calc(var(--safe-bottom) + 26px);
+  width: 56px;
+  height: 56px;
+}
+.hud.one-handed.left-handed .icon-btn {
+  right: auto;
+  left: calc(var(--safe-left) + 18px);
 }

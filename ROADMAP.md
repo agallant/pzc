@@ -78,6 +78,8 @@ two modes and let the player pick:
 ### M5: Polish and balance (second part started)
 - Done: a left-handed layout (run button on the left), a larger-controls mode, a larger-text setting, signals that carry a
   shape as well as a colour for colour-blind players, and a camera that sits a little closer on tall screens.
+- Done: colour-blind-safe colours, a one-handed mode (double-tap and hold to run, pause within thumb's reach) and
+  sound cues for signs, crossings and doors. None has been tried by someone who needs it yet.
 - Done: a steering bot (`tests/bot.ts`) that follows the route, dodges zombies and waits for the green man,
   and a regression test that keeps the shape of the difficulty curve. The slow full measurement is opt-in:
   `PZC_BALANCE=1 npx vitest run tests/balance.test.ts --silent=false`.

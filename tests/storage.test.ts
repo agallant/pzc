@@ -15,7 +15,7 @@ describe('parseSave', () => {
     expect(s.run.level).toBe(4);
     expect(s.highScore).toBe(900);
     expect(s.stars).toEqual({ 1: 3 });
-    expect(s.settings).toEqual({ sound: false, haptics: true, leftHanded: false, bigControls: false, largeText: false, music: true });
+    expect(s.settings).toEqual({ sound: false, haptics: true, leftHanded: false, bigControls: false, largeText: false, music: true, colorSafe: false, oneHanded: false, audioCues: false });
   });
 
   it('keeps a pending walk and clamps its progress', () => {
@@ -94,9 +94,9 @@ describe('runs', () => {
 
 describe('settings', () => {
   it('defaults the control preferences and keeps them when set', () => {
-    expect(parseSave({}).settings).toEqual({ sound: true, haptics: true, leftHanded: false, bigControls: false, largeText: false, music: true });
+    expect(parseSave({}).settings).toEqual({ sound: true, haptics: true, leftHanded: false, bigControls: false, largeText: false, music: true, colorSafe: false, oneHanded: false, audioCues: false });
     const s = parseSave({ settings: { leftHanded: true, bigControls: true, sound: false } });
-    expect(s.settings).toEqual({ sound: false, haptics: true, leftHanded: true, bigControls: true, largeText: false, music: true });
+    expect(s.settings).toEqual({ sound: false, haptics: true, leftHanded: true, bigControls: true, largeText: false, music: true, colorSafe: false, oneHanded: false, audioCues: false });
     expect(parseSave({ settings: { largeText: true } }).settings.largeText).toBe(true);
     expect(parseSave({}).settings.music).toBe(true);
     expect(parseSave({ settings: { music: false } }).settings.music).toBe(false);

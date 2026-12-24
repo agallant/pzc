@@ -1,7 +1,7 @@
 import type { StickView } from '../platform/input';
 import { STICK_MAX } from '../platform/input';
 import { clamp } from './geometry';
-import { BELT_SPEED } from './level';
+import { BELT_SPEED, PLATFORM_COLORS } from './level';
 import type { PersonaId } from './personas';
 import { CAR_H, CAR_W, DANCE_BEAT, isOutdoors, signalState, ZOMBIE_R, type Game, type GameEvent, type Zombie } from './sim';
 import type { Decor, Rect, ThemeId, Wall } from './types';
@@ -61,6 +61,10 @@ const CARS = ['#d84a4a', '#e3b341', '#4a8fd8', '#e8e8ea', '#3a3a42', '#59b36b'];
 
 /** Set from `Fx.reduced` at the start of each frame: when true, nothing on the canvas pulses, bobs or wobbles. */
 let still = false;
+/** Set from `Fx.colorSafe` at the start of each frame. */
+let safe = false;
+/** Platform colours for colour-blind players: they differ in lightness as well as hue. */
+const SAFE_PLATFORMS = ['#d55e00', '#0072b2', '#1f2328', '#f0c000'];
 let capColor = '#ff9f43';
 let stickScale = 1;
 
@@ -102,6 +106,8 @@ export class Fx {
   particles: Particle[] = [];
   shake = 0;
   reduced = false;
+  /** Use colours that do not rely on telling red from green. */
+  colorSafe = false;
   /** Colour of the player's cap (the equipped outfit). */
   cap = '#ff9f43';
   /** Mirrors Controls.stickScale so the drawn joystick matches its reach. */
@@ -192,6 +198,7 @@ export function drawGame(
 ): void {
   const pal = PALETTES[game.level.theme];
   still = fx.reduced;
+  safe = fx.colorSafe;
   capColor = fx.cap;
   stickScale = fx.stickScale;
   const { w, h, dpr, scale } = vp;
@@ -479,6 +486,12 @@ function drawWall(ctx: CanvasRenderingContext2D, wl: Wall, pal: Palette): void {
   }
 }
 
+/** A platform's colour in the current palette. Other chips (closed notices) stay as they are. */
+function chipColor(chip: string): string {
+  const i = safe ? PLATFORM_COLORS.indexOf(chip) : -1;
+  return SAFE_PLATFORMS[i] ?? chip;
+}
+
 function drawDecor(ctx: CanvasRenderingContext2D, d: Decor, game: Game, time: number): void {
   switch (d.kind) {
     case 'crosswalk':
@@ -498,7 +511,7 @@ function drawDecor(ctx: CanvasRenderingContext2D, d: Decor, game: Game, time: nu
       ctx.lineWidth = 0.06;
       ctx.strokeRect(d.x + 0.08, d.y + 0.08, d.w - 0.16, d.h - 0.16);
       if (d.chip) {
-        ctx.fillStyle = d.chip;
+        ctx.fillStyle = chipColor(d.chip);
         ctx.fillRect(d.x + 0.08, d.y + 0.08, 0.3, d.h - 0.16);
       }
       ctx.fillStyle = '#ffffff';
@@ -524,13 +537,14 @@ function drawDecor(ctx: CanvasRenderingContext2D, d: Decor, game: Game, time: nu
       ctx.textBaseline = 'middle';
       ctx.fillText(left ? '\u25c0' : '\u25b6', left ? d.x + 0.65 : d.x + d.w - 0.65, d.y + d.h / 2);
       const cx = left ? d.x + d.w - 0.7 : d.x + 0.7;
-      ctx.fillStyle = d.chip ?? '#888';
+      ctx.fillStyle = chipColor(d.chip ?? '#888');
       ctx.beginPath();
       ctx.arc(cx, d.y + d.h / 2, 0.5, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#ffffff';
+      ctx.fillStyle = safe && d.index === 4 ? '#10202a' : '#ffffff';
       ctx.font = '900 0.7px system-ui, sans-serif';
       ctx.fillText(d.index !== undefined ? String(d.index) : '', cx, d.y + d.h / 2 + 0.03);
+      ctx.fillStyle = '#ffffff';
       const mid = d.x + d.w / 2 + (left ? 0.1 : 0.0);
       ctx.font = '800 0.52px system-ui, sans-serif';
       ctx.fillText(d.text ?? '', mid, d.y + (d.sub ? d.h * 0.36 : d.h / 2), d.w - 2.9);
@@ -555,7 +569,7 @@ function drawDecor(ctx: CanvasRenderingContext2D, d: Decor, game: Game, time: nu
       break;
     }
     case 'floorLine':
-      ctx.fillStyle = d.chip ?? '#fff';
+      ctx.fillStyle = chipColor(d.chip ?? '#fff');
       ctx.globalAlpha = 0.85;
       ctx.fillRect(d.x, d.y, d.w, d.h);
       ctx.globalAlpha = 1;
@@ -585,14 +599,14 @@ function drawDecor(ctx: CanvasRenderingContext2D, d: Decor, game: Game, time: nu
     }
     case 'gateLight':
       if (d.index === 1) {
-        ctx.fillStyle = '#35c46a';
+        ctx.fillStyle = safe ? '#1f8fff' : '#35c46a';
         ctx.beginPath();
         ctx.moveTo(d.x + d.w / 2, d.y);
         ctx.lineTo(d.x + d.w / 2 + 0.4, d.y + 0.5);
         ctx.lineTo(d.x + d.w / 2 - 0.4, d.y + 0.5);
         ctx.fill();
       } else {
-        ctx.strokeStyle = '#e04646';
+        ctx.strokeStyle = safe ? '#d55e00' : '#e04646';
         ctx.lineWidth = 0.14;
         ctx.beginPath();
         ctx.moveTo(d.x + d.w / 2 - 0.3, d.y);
@@ -604,7 +618,7 @@ function drawDecor(ctx: CanvasRenderingContext2D, d: Decor, game: Game, time: nu
       break;
     case 'doorMarker': {
       const pulse = still ? 0.7 : 0.55 + 0.25 * Math.sin(time * 5);
-      ctx.fillStyle = `rgba(80,230,140,${pulse})`;
+      ctx.fillStyle = safe ? `rgba(70,175,255,${pulse})` : `rgba(80,230,140,${pulse})`;
       ctx.fillRect(d.x + 0.15, d.y, d.w - 0.3, d.h);
       ctx.fillStyle = '#10202a';
       ctx.font = '800 0.5px system-ui, sans-serif';
@@ -619,7 +633,7 @@ function drawDecor(ctx: CanvasRenderingContext2D, d: Decor, game: Game, time: nu
       ctx.fillStyle = '#1b2026';
       ctx.fillRect(d.x, d.y, d.w, d.h);
       const blink = !s.pedGreen || s.left > 3 || still || Math.floor(time * 4) % 2 === 0;
-      ctx.fillStyle = s.pedGreen ? (blink ? '#4cf08a' : '#1b5a35') : '#ff4d4d';
+      ctx.fillStyle = s.pedGreen ? (blink ? (safe ? '#59b8ff' : '#4cf08a') : safe ? '#1d4668' : '#1b5a35') : safe ? '#ff8a1f' : '#ff4d4d';
       ctx.beginPath();
       ctx.arc(d.x + d.w / 2, d.y + d.h / 2, d.w * 0.3, 0, Math.PI * 2);
       ctx.fill();

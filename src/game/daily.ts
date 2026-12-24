@@ -1,4 +1,5 @@
 import type { Daily } from '../platform/storage';
+import type { ModifierId } from './modifiers';
 
 /** Local calendar date as YYYY-MM-DD. */
 export function dayKey(date: Date = new Date()): string {
@@ -21,6 +22,13 @@ export function dailySeed(key: string): number {
 /** Daily commutes cycle through a mid-game difficulty range, so they are never trivial or brutal. */
 export function dailyLevelNumber(key: string): number {
   return 4 + (hash(`level:${key}`) % 9);
+}
+
+const TWISTS: readonly (ModifierId | null)[] = ['rain', 'rush', 'escalators', null];
+
+/** Most days have a twist, one in four is an ordinary commute. */
+export function dailyModifier(key: string): ModifierId | null {
+  return TWISTS[hash(`twist:${key}`) % TWISTS.length] ?? null;
 }
 
 export function previousDay(key: string): string {

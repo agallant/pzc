@@ -62,6 +62,8 @@ two modes and let the player pick:
   six tiles (panned to where it is; covered by the sound setting). Background music (a Music switch in Settings, on by default) that
   speeds up and gets heavier as hearts are lost and the clock runs down, silent when paused. A local top-five list of finished runs (score, commutes made, date)
   on the Stats screen, recorded when a run is given up and banked.
+- Done: daily twists (`src/game/modifiers.ts`). Three days in four the daily commute has one: rain (slippery
+  streets), rush hour (more people) or an escalator strike (no escalators, but the lift works).
 - Still to do: even more city looks (there are six: Tokyo, Seoul, China, Germany, Sweden, the
   Netherlands, each with its own colours and local-language signs), a share image.
 

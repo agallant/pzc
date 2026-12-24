@@ -1,3 +1,5 @@
+import type { ModifierId } from './modifiers';
+
 /**
  * A short on-device log of how each commute went, so a playtester can send real results back for tuning.
  * It holds no dates, names or location, and leaves the device only when the player exports it.
@@ -8,6 +10,7 @@ export interface Attempt {
   level: number;
   outcome: Outcome;
   daily: boolean;
+  modifier: ModifierId | null;
   persona: string;
   /** Hearts left at the end. */
   hearts: number;
@@ -58,7 +61,7 @@ export function playtestReport(log: readonly Attempt[], build: string): string {
   // The build is a column, not a title line, so the file opens as a plain CSV. A label never needs quoting this way.
   const label = build.replace(/[",\s]+/g, ' ');
   const lines = log.map((a) =>
-    [a.level, a.outcome, a.daily ? 'daily' : 'run', a.persona, a.hearts, a.zombie, a.car, a.train, a.seconds, a.limit, a.progress, label].join(','),
+    [a.level, a.outcome, a.daily ? `daily${a.modifier ? `-${a.modifier}` : ''}` : 'run', a.persona, a.hearts, a.zombie, a.car, a.train, a.seconds, a.limit, a.progress, label].join(','),
   );
   return [
     'level,outcome,mode,persona,hearts,zombie,car,train,seconds,limit,progress,build',

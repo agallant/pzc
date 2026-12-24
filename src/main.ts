@@ -1,9 +1,10 @@
 import './style.css';
-import { dailyLevelNumber, dailySeed, dayKey, recordDaily } from './game/daily';
+import { dailyLevelNumber, dailyModifier, dailySeed, dayKey, recordDaily } from './game/daily';
 import { nearestWithin } from './game/groan';
 import { recordRun } from './game/leaderboard';
 import { dangerLevel } from './game/danger';
 import { generateLevel } from './game/level';
+import type { ModifierId } from './game/modifiers';
 import { isUnlocked, outfitById } from './game/outfits';
 import { recordAttempt, type Outcome } from './game/playlog';
 import { computeViewport, drawGame, Fx, updateCamera, type Camera, type Viewport } from './game/render';
@@ -121,7 +122,7 @@ const screens = new Screens(
     playDaily: () => {
       const key = dayKey();
       dailyKey = key;
-      startCommute(dailyLevelNumber(key), dailySeed(key));
+      startCommute(dailyLevelNumber(key), dailySeed(key), dailyModifier(key));
     },
     share: () => void shareResult(),
     setOutfit: (id) => {
@@ -209,10 +210,10 @@ function toMenu(): void {
   screens.menu(save, updateReady);
 }
 
-function startCommute(number: number, seed: number = randomSeed()): void {
+function startCommute(number: number, seed: number = randomSeed(), modifier: ModifierId | null = null): void {
   sfx.unlock();
   if (dailyKey !== dayKey() || seed !== dailySeed(dailyKey)) dailyKey = null;
-  level = generateLevel(number, seed);
+  level = generateLevel(number, seed, modifier);
   game = createGame(level);
   bumpedBy = { zombie: 0, car: 0, train: 0 };
   hud.reset();
@@ -345,6 +346,7 @@ function logAttempt(outcome: Outcome): void {
     level: level.number,
     outcome,
     daily: dailyKey !== null,
+    modifier: level.modifier,
     persona: level.persona,
     hearts: Math.max(0, game.player.hp),
     ...bumpedBy,

@@ -1,4 +1,5 @@
 import { topRuns, type RunRecord } from '../game/leaderboard';
+import { isModifier } from '../game/modifiers';
 import { OUTFITS, isUnlocked } from '../game/outfits';
 import { PERSONAS } from '../game/personas';
 import { MAX_ATTEMPTS, type Attempt } from '../game/playlog';
@@ -170,6 +171,7 @@ function attempts(raw: unknown): Attempt[] {
       level: Math.max(1, num(a.level, 1)),
       outcome: a.outcome,
       daily: a.daily === true,
+      modifier: isModifier(a.modifier) ? a.modifier : null,
       persona: typeof a.persona === 'string' && Object.hasOwn(PERSONAS, a.persona) ? a.persona : 'commuter',
       hearts: num(a.hearts, 0),
       zombie: num(a.zombie, 0),

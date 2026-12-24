@@ -3,7 +3,7 @@ import { MAX_ATTEMPTS, playtestReport, recordAttempt, summarize, type Attempt } 
 import { parseSave } from '../src/platform/storage';
 
 const attempt = (over: Partial<Attempt> = {}): Attempt => ({
-  level: 1, outcome: 'won', daily: false, persona: 'commuter', hearts: 3, zombie: 0, car: 0, train: 0, seconds: 40, limit: 60, progress: 100, ...over,
+  level: 1, outcome: 'won', daily: false, modifier: null, persona: 'commuter', hearts: 3, zombie: 0, car: 0, train: 0, seconds: 40, limit: 60, progress: 100, ...over,
 });
 
 describe('playtest log', () => {
@@ -30,9 +30,9 @@ describe('playtest log', () => {
   });
 
   it('writes one line per attempt under a header', () => {
-    const lines = playtestReport([attempt({ level: 7, outcome: 'lost', daily: true, hearts: 0, zombie: 2, train: 1, progress: 64 })], 'main, abc').split('\n');
+    const lines = playtestReport([attempt({ level: 7, outcome: 'lost', daily: true, modifier: 'rain', hearts: 0, zombie: 2, train: 1, progress: 64 })], 'main, abc').split('\n');
     expect(lines[0]).toBe('level,outcome,mode,persona,hearts,zombie,car,train,seconds,limit,progress,build');
-    expect(lines[1]).toBe('7,lost,daily,commuter,0,2,0,1,40,60,64,main abc');
+    expect(lines[1]).toBe('7,lost,daily-rain,commuter,0,2,0,1,40,60,64,main abc');
     expect(lines).toHaveLength(2);
   });
 

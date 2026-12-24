@@ -1,4 +1,5 @@
-import { currentStreak, dayKey } from '../game/daily';
+import { currentStreak, dailyModifier, dayKey } from '../game/daily';
+import { MODIFIERS } from '../game/modifiers';
 import { OUTFITS, isUnlocked } from '../game/outfits';
 import { PERSONAS } from '../game/personas';
 import { playtestReport, summarize } from '../game/playlog';
@@ -118,12 +119,13 @@ export class Screens {
     const runLine = inRun ? `<p class="muted">Run score <b>${save.run.score}</b> &middot; Continues used <b>${save.run.continues}</b></p>` : '';
     const today = dayKey();
     const streak = currentStreak(save.daily, today);
+    const twist = dailyModifier(today);
     const dailyLabel =
       save.daily.last === today
         ? `Daily commute done &middot; streak ${streak}`
         : streak > 0
           ? `Daily commute &middot; keep your ${streak}-day streak`
-          : 'Daily commute';
+          : `Daily commute${twist ? ` &middot; ${MODIFIERS[twist].name}` : ''}`;
     const primary = walk
       ? `<button class="btn primary" data-action="walk" data-autofocus>Walk to continue (${walk.pure}/${walk.required})</button>`
       : `<button class="btn primary" data-action="play" data-autofocus>${n === 1 && !inRun ? 'Start commuting' : `Commute #${n}`}</button>`;
@@ -209,12 +211,14 @@ export class Screens {
   briefing(level: Level): void {
     const tip = tipFor(level);
     const persona = PERSONAS[level.persona];
+    const twist = level.modifier ? MODIFIERS[level.modifier] : null;
     const who = level.persona === 'commuter' ? '' : `<p class="persona"><b>Today you are:</b> ${esc(persona.name)}</p>`;
     this.show(
       `<div class="card">
         <p class="eyebrow">Commute #${level.number}</p>
         <h2>${esc(level.from)} <span class="arrow" aria-label="to">&rarr;</span> ${esc(level.to)}</h2>
         <p class="lede">Your train leaves from <b>Platform ${level.platform}</b>, <b>Car ${level.car}</b>. The doors close in <b>${level.timeLimit} seconds</b>.</p>
+        ${twist ? `<p class="persona"><b>${esc(twist.name)}:</b> ${esc(twist.blurb)}</p>` : ''}
         ${who}
         <p class="tip">${esc(tip)}</p>
         <button class="btn primary" data-action="go" data-autofocus>Go!</button>

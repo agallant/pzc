@@ -213,7 +213,8 @@ function resumePlaying(): void {
 }
 
 function pauseGame(): void {
-  if (mode !== 'playing') return;
+  // Once a commute is decided there is nothing to pause, and quitting from here would dodge the result.
+  if (mode !== 'playing' || game.status !== 'playing') return;
   mode = 'paused';
   controls.enabled = false;
   controls.release();

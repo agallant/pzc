@@ -30,10 +30,10 @@ describe('playtest log', () => {
   });
 
   it('writes one line per attempt under a header', () => {
-    const lines = playtestReport([attempt({ level: 7, outcome: 'lost', daily: true, hearts: 0, zombie: 2, train: 1, progress: 64 })], 'main abc').split('\n');
-    expect(lines[0]).toContain('main abc');
-    expect(lines[1]?.split(',')).toHaveLength(11);
-    expect(lines[2]).toBe('7,lost,daily,commuter,0,2,0,1,40,60,64');
+    const lines = playtestReport([attempt({ level: 7, outcome: 'lost', daily: true, hearts: 0, zombie: 2, train: 1, progress: 64 })], 'main, abc').split('\n');
+    expect(lines[0]).toBe('level,outcome,mode,persona,hearts,zombie,car,train,seconds,limit,progress,build');
+    expect(lines[1]).toBe('7,lost,daily,commuter,0,2,0,1,40,60,64,main abc');
+    expect(lines).toHaveLength(2);
   });
 
   it('survives a save and drops junk from one', () => {

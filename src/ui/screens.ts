@@ -482,6 +482,7 @@ export class Screens {
     const rows = summarize(save.log);
     const text = playtestReport(save.log, this.build);
     const empty = save.log.length === 0;
+    const quits = save.log.filter((a) => a.outcome === 'quit').length;
     this.show(
       `<div class="card">
         <h2>Playtest report</h2>
@@ -490,8 +491,11 @@ export class Screens {
           rows.length
             ? `<table class="report"><thead><tr><th scope="col">Commute</th><th scope="col">Tries</th><th scope="col">Made it</th><th scope="col">Bumps</th></tr></thead>
                <tbody>${rows.map((r) => `<tr><th scope="row">#${r.level}</th><td>${r.attempts}</td><td>${Math.round((100 * r.wins) / r.attempts)}%</td><td>${r.bumps}</td></tr>`).join('')}</tbody></table>`
-            : '<p class="lede">Nothing yet. Play a commute or two, then come back.</p>'
+            : empty
+              ? '<p class="lede">Nothing yet. Play a commute or two, then come back.</p>'
+              : ''
         }
+        ${quits ? `<p class="muted">${quits} quit part-way: in the export, but not in ${rows.length ? 'the table' : 'a table, because there is nothing to compare yet'}.</p>` : ''}
         ${message ? `<p class="notice good" role="status">${esc(message)}</p>` : ''}
         ${
           empty

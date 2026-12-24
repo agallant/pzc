@@ -55,12 +55,13 @@ export function summarize(log: readonly Attempt[]): LevelSummary[] {
 
 /** The report as text: one line per attempt, so it stays short enough to paste into a message. */
 export function playtestReport(log: readonly Attempt[], build: string): string {
+  // The build is a column, not a title line, so the file opens as a plain CSV. A label never needs quoting this way.
+  const label = build.replace(/[",\s]+/g, ' ');
   const lines = log.map((a) =>
-    [a.level, a.outcome, a.daily ? 'daily' : 'run', a.persona, a.hearts, a.zombie, a.car, a.train, a.seconds, a.limit, a.progress].join(','),
+    [a.level, a.outcome, a.daily ? 'daily' : 'run', a.persona, a.hearts, a.zombie, a.car, a.train, a.seconds, a.limit, a.progress, label].join(','),
   );
   return [
-    `Phone Zombies Commute playtest, build ${build}`,
-    'level,outcome,mode,persona,hearts,zombie,car,train,seconds,limit,progress',
+    'level,outcome,mode,persona,hearts,zombie,car,train,seconds,limit,progress,build',
     ...lines,
   ].join('\n');
 }

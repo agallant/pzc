@@ -50,6 +50,9 @@ one it is skipped locally, and fails in CI.
 `npm test` includes a steering bot that plays generated levels to keep the difficulty curve sloping;
 the slow full measurement is opt-in: `PZC_BALANCE=1 npx vitest run tests/balance.test.ts --silent=false`.
 
+**Playtesting.** Settings, Playtest report shows how your recent commutes went and exports them as text
+(level, result, hearts, bumps, time; no name, dates or location) for tuning the difficulty.
+
 **Walking to continue.** When you run out of hearts, pick "Walk with the screen on" (pocket the phone;
 steps are counted live from the motion sensors, and looking at the phone or touching it makes them
 "zombie steps") or "Lock my phone and walk" (check in when you are back; the time the screen was off is

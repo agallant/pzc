@@ -67,16 +67,23 @@ describe.skipIf(!chrome && !process.env.CI)('the built app in a real browser', (
     await tap('Start commuting');
     await tap('Go!');
     await page.locator('#screen').waitFor({ state: 'hidden' });
-    // Walk north for a moment: the game loop, renderer and HUD all have to run.
+    // Walk north until the progress bar moves: the game loop, renderer and HUD all have to run.
     await page.keyboard.down('ArrowUp');
-    await page.waitForTimeout(800);
+    await page.waitForFunction(() => parseFloat(document.querySelector<HTMLElement>('.progress-fill')?.style.height ?? '0') >= 2);
     await page.keyboard.up('ArrowUp');
     await page.keyboard.press('Escape');
     await heading('Paused');
+    const clock = await page.locator('.timer').textContent();
     await tap('Resume');
+    await page.waitForFunction((was) => document.querySelector('.timer')?.textContent !== was, clock);
     await page.keyboard.press('Escape');
     await tap('Quit to menu');
     await heading(/Phone Zombies/);
+    // The commute that was quit is in the playtest report.
+    await tap('Settings');
+    await tap('Playtest report');
+    await heading('Playtest report');
+    await page.getByText('(1 logged)').waitFor();
   }, 30_000);
 
   it('opens the daily commute, Settings, Stats and How to play', async () => {

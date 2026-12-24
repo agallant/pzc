@@ -5,6 +5,7 @@ import { recordRun } from './game/leaderboard';
 import { dangerLevel } from './game/danger';
 import { generateLevel } from './game/level';
 import { isUnlocked, outfitById } from './game/outfits';
+import { recordAttempt, type Outcome } from './game/playlog';
 import { computeViewport, drawGame, Fx, updateCamera, type Camera, type Viewport } from './game/render';
 import { randomSeed } from './game/rng';
 import { createGame, MAX_HP, scoreResult, step, STEP, type Game, type GameEvent } from './game/sim';
@@ -59,6 +60,8 @@ let snapCamera = true;
 let updateReady = false;
 let endTimer = 0;
 let dailyKey: string | null = null;
+/** What has bumped the player on this commute, for the playtest report. */
+let bumpedBy = { zombie: 0, car: 0, train: 0 };
 
 function makeDemo(): Game {
   const g = createGame(generateLevel(4, randomSeed()));
@@ -76,7 +79,13 @@ const screens = new Screens(
   {
     play: () => startCommute(save.run.level),
     resume: () => (mode === 'briefing' ? beginPlaying() : resumePlaying()),
-    quit: () => toMenu(),
+    quit: () => {
+      if (mode === 'paused') {
+        logAttempt('quit');
+        writeSave(save);
+      }
+      toMenu();
+    },
     next: () => startCommute(save.run.level),
     setSetting: (key, value) => {
       save.settings[key] = value;
@@ -130,8 +139,22 @@ const screens = new Screens(
       return true;
     },
     copyBackup: () => void navigator.clipboard?.writeText(exportSave(save)).catch(() => {}),
-    downloadBackup,
-    shareBackup: () => void shareBackup(),
+    downloadBackup: () => downloadFile(backupFile()),
+    shareBackup: () => void shareFile(backupFile(), 'Phone Zombies Commute backup'),
+    copyReport: async (text) => {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    downloadReport: (text) => downloadFile(reportFile(text)),
+    shareReport: (text) => void shareFile(reportFile(text), 'Phone Zombies Commute playtest'),
+    clearLog: () => {
+      save.log = [];
+      writeSave(save);
+    },
   },
   `${__BUILD_LABEL__} · ${__BUILD_SHA__}`,
 );
@@ -160,6 +183,7 @@ function startCommute(number: number, seed: number = randomSeed()): void {
   if (dailyKey !== dayKey() || seed !== dailySeed(dailyKey)) dailyKey = null;
   level = generateLevel(number, seed);
   game = createGame(level);
+  bumpedBy = { zombie: 0, car: 0, train: 0 };
   hud.reset();
   hud.configure(game.persona);
   hudRoot.hidden = false;
@@ -189,7 +213,8 @@ function resumePlaying(): void {
 }
 
 function pauseGame(): void {
-  if (mode !== 'playing') return;
+  // Once a commute is decided there is nothing to pause, and quitting from here would dodge the result.
+  if (mode !== 'playing' || game.status !== 'playing') return;
   mode = 'paused';
   controls.enabled = false;
   controls.release();
@@ -231,6 +256,7 @@ function onEvent(e: GameEvent): void {
   fx.handle(e);
   switch (e.type) {
     case 'hit':
+      bumpedBy[e.by] += 1;
       sfx.play('hit');
       vibrate(80);
       break;
@@ -279,6 +305,24 @@ function onEvent(e: GameEvent): void {
   }
 }
 
+function routeProgress(): number {
+  return Math.max(0, Math.min(100, Math.round(100 * (1 - game.player.y / level.height))));
+}
+
+function logAttempt(outcome: Outcome): void {
+  save.log = recordAttempt(save.log, {
+    level: level.number,
+    outcome,
+    daily: dailyKey !== null,
+    persona: level.persona,
+    hearts: Math.max(0, game.player.hp),
+    ...bumpedBy,
+    seconds: Math.round(game.time),
+    limit: level.timeLimit,
+    progress: outcome === 'won' ? 100 : routeProgress(),
+  });
+}
+
 function finish(): void {
   mode = 'over';
   controls.enabled = false;
@@ -286,6 +330,7 @@ function finish(): void {
   lastShare = '';
   save.stats.bumps += game.hits;
   save.stats.nearMisses += game.nearMisses;
+  logAttempt(game.status === 'won' ? 'won' : 'lost');
   if (game.status === 'won') {
     const r = scoreResult(game);
     save.stats.commutes += 1;
@@ -308,7 +353,7 @@ function finish(): void {
     screens.won(level, r, newBest);
   } else {
     const score = Math.round(game.score);
-    const progress = Math.round(100 * (1 - game.player.y / level.height));
+    const progress = routeProgress();
     if (dailyKey) {
       writeSave(save);
       screens.dailyLost(score, progress);
@@ -335,22 +380,26 @@ function backupFile(): File {
   return new File([exportSave(save)], `phone-zombies-commute-${dayKey()}.json`, { type: 'application/json' });
 }
 
-function downloadBackup(): void {
-  const url = URL.createObjectURL(backupFile());
+function reportFile(text: string): File {
+  return new File([text], 'phone-zombies-commute-playtest.csv', { type: 'text/csv' });
+}
+
+function downloadFile(file: File): void {
+  const url = URL.createObjectURL(file);
   const a = document.createElement('a');
   a.href = url;
-  a.download = backupFile().name;
+  a.download = file.name;
   document.body.append(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-async function shareBackup(): Promise<void> {
-  const file = backupFile();
+/** Shares a file, or its text where the browser cannot share files. */
+async function shareFile(file: File, title: string): Promise<void> {
   try {
-    if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: 'Phone Zombies Commute backup' });
-    else await navigator.share({ title: 'Phone Zombies Commute backup', text: exportSave(save) });
+    if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title });
+    else await navigator.share({ title, text: await file.text() });
   } catch {
     // Cancelled.
   }

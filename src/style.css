@@ -539,6 +539,29 @@ h2 {
   line-height: 1.35;
 }
 
+.notice.good {
+  background: #1d4a35;
+  color: #d9ffe9;
+}
+.report {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.report th,
+.report td {
+  padding: 8px 6px;
+  border-bottom: 1px solid var(--panel-2);
+  text-align: right;
+}
+.report th:first-child {
+  text-align: left;
+}
+.report thead th {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
 .stats {
   margin: 0;
   display: flex;

@@ -1,6 +1,7 @@
 import { currentStreak, dayKey } from '../game/daily';
 import { OUTFITS, isUnlocked } from '../game/outfits';
 import { PERSONAS } from '../game/personas';
+import { playtestReport, summarize } from '../game/playlog';
 import type { Level } from '../game/types';
 import type { Result } from '../game/sim';
 import type { Run, Save, Settings, WalkRecord } from '../platform/storage';
@@ -28,6 +29,11 @@ export interface ScreenActions {
   copyBackup(): void;
   downloadBackup(): void;
   shareBackup(): void;
+  /** Resolves to whether the text really reached the clipboard. */
+  copyReport(text: string): Promise<boolean>;
+  downloadReport(text: string): void;
+  shareReport(text: string): void;
+  clearLog(): void;
 }
 
 function esc(s: string): string {
@@ -167,6 +173,7 @@ export class Screens {
         <div class="actions">
           <button class="btn" data-action="outfit">Outfit</button>
           <button class="btn" data-action="backup">Back up or restore progress</button>
+          <button class="btn" data-action="report">Playtest report</button>
           <button class="btn danger" data-action="reset">Reset progress</button>
         </div>
         <p class="muted build">Build ${esc(this.build)}</p>
@@ -176,6 +183,7 @@ export class Screens {
         back: () => this.menu(save, updateReady),
         outfit: () => this.outfits(save, updateReady),
         backup: () => this.backup(save, updateReady),
+        report: () => this.report(save, updateReady),
         reset: (el) => {
           if (el.dataset.armed) this.actions.reset();
           else {
@@ -467,6 +475,55 @@ export class Screens {
     pick?.addEventListener('change', () => {
       if (paste && pick.files?.length) paste.value = '';
     });
+  }
+
+  /** How recent commutes went, to send to whoever is tuning the game. Nothing is sent from here by itself. */
+  report(save: Save, updateReady: boolean, message = ''): void {
+    const rows = summarize(save.log);
+    const text = playtestReport(save.log, this.build);
+    const empty = save.log.length === 0;
+    const quits = save.log.filter((a) => a.outcome === 'quit').length;
+    this.show(
+      `<div class="card">
+        <h2>Playtest report</h2>
+        <p class="muted">How your recent commutes went (${save.log.length} logged): level, result, hearts, bumps and time. No name, dates or location. It stays on this device unless you send it to someone.</p>
+        ${
+          rows.length
+            ? `<table class="report"><thead><tr><th scope="col">Commute</th><th scope="col">Tries</th><th scope="col">Made it</th><th scope="col">Bumps</th></tr></thead>
+               <tbody>${rows.map((r) => `<tr><th scope="row">#${r.level}</th><td>${r.attempts}</td><td>${Math.round((100 * r.wins) / r.attempts)}%</td><td>${r.bumps}</td></tr>`).join('')}</tbody></table>`
+            : empty
+              ? '<p class="lede">Nothing yet. Play a commute or two, then come back.</p>'
+              : ''
+        }
+        ${quits ? `<p class="muted">${quits} quit part-way: in the export, but not in ${rows.length ? 'the table' : 'a table, because there is nothing to compare yet'}.</p>` : ''}
+        ${message ? `<p class="notice good" role="status">${esc(message)}</p>` : ''}
+        ${
+          empty
+            ? ''
+            : `<div class="row">
+                <button class="btn" data-action="copy">Copy</button>
+                <button class="btn" data-action="download">Save file</button>
+                ${'share' in navigator ? '<button class="btn" data-action="share">Share</button>' : ''}
+              </div>
+              <button class="btn quiet" data-action="clear">Clear this log</button>`
+        }
+        <button class="btn primary" data-action="back" data-autofocus>Back</button>
+      </div>`,
+      {
+        copy: async () => {
+          const screen = this.shown;
+          const ok = await this.actions.copyReport(text);
+          if (screen === this.shown) this.report(save, updateReady, ok ? 'Copied. Paste it into a message.' : 'Could not copy. Try "Save file" instead.');
+        },
+        download: () => this.actions.downloadReport(text),
+        share: () => this.actions.shareReport(text),
+        clear: () => {
+          this.actions.clearLog();
+          this.report(save, updateReady);
+        },
+        back: () => this.settings(save, updateReady),
+      },
+    );
   }
 
   dailyWon(level: Level, r: Result, streak: number, best: number): void {

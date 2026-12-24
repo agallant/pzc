@@ -1,0 +1,108 @@
+import { execFile } from 'node:child_process';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
+import { chromium, type Browser, type Page } from 'playwright-core';
+import { preview, type PreviewServer } from 'vite';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+
+/** An installed Chrome or Chromium. Nothing is downloaded: GitHub's Ubuntu runners come with Chrome. */
+const chrome = [
+  process.env.CHROME_PATH,
+  '/opt/pw-browsers/chromium',
+  '/usr/bin/google-chrome',
+  '/usr/bin/chromium',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+].find((p) => p && existsSync(p));
+
+// Without a browser this is skipped on a developer's machine, but never silently in CI.
+describe.skipIf(!chrome && !process.env.CI)('the built app in a real browser', () => {
+  let outDir = '';
+  let server: PreviewServer | undefined;
+  let browser: Browser | undefined;
+  let page: Page;
+  let url = '';
+  let errors: string[] = [];
+
+  beforeAll(async () => {
+    if (!chrome) throw new Error('No Chrome found. Set CHROME_PATH to run the smoke test.');
+    outDir = mkdtempSync(join(tmpdir(), 'pzc-smoke-'));
+    // A separate process, because Vitest sets NODE_ENV to "test" and the app only registers its service worker in production.
+    await promisify(execFile)(process.execPath, ['node_modules/vite/bin/vite.js', 'build', '--outDir', outDir, '--emptyOutDir', '--logLevel', 'error'], {
+      env: { ...process.env, NODE_ENV: 'production', BASE_PATH: '/' },
+    });
+    server = await preview({ base: '/', logLevel: 'error', build: { outDir }, preview: { port: 0, host: '127.0.0.1' } });
+    url = server.resolvedUrls?.local[0] ?? '';
+    browser = await chromium.launch({ executablePath: chrome, args: ['--no-sandbox'] });
+  }, 90_000);
+
+  afterAll(async () => {
+    await browser?.close();
+    await server?.close();
+    if (outDir) rmSync(outDir, { recursive: true, force: true });
+  });
+
+  beforeEach(async () => {
+    errors = [];
+    const context = await (browser as Browser).newContext({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true });
+    page = await context.newPage();
+    page.setDefaultTimeout(10_000);
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (m) => {
+      if (m.type() === 'error') errors.push(m.text());
+    });
+    await page.goto(url);
+  });
+
+  afterEach(async () => {
+    await page.context().close();
+    expect(errors).toEqual([]);
+  });
+
+  const tap = (name: string | RegExp): Promise<void> => page.getByRole('button', { name, exact: true }).tap();
+  const heading = (name: string | RegExp): Promise<void> => page.getByRole('heading', { name }).waitFor();
+
+  it('starts a commute, plays, pauses, resumes and quits', async () => {
+    await tap('Start commuting');
+    await tap('Go!');
+    await page.locator('#screen').waitFor({ state: 'hidden' });
+    // Walk north for a moment: the game loop, renderer and HUD all have to run.
+    await page.keyboard.down('ArrowUp');
+    await page.waitForTimeout(800);
+    await page.keyboard.up('ArrowUp');
+    await page.keyboard.press('Escape');
+    await heading('Paused');
+    await tap('Resume');
+    await page.keyboard.press('Escape');
+    await tap('Quit to menu');
+    await heading(/Phone Zombies/);
+  }, 30_000);
+
+  it('opens the daily commute, Settings, Stats and How to play', async () => {
+    await tap('Settings');
+    await heading('Settings');
+    await page.getByLabel('Larger text').check();
+    await tap('Back');
+    await tap('Stats');
+    await heading('Stats');
+    await tap('Back');
+    await tap('How to play');
+    await heading('How to play');
+    await tap('Back');
+    await tap(/Daily commute/);
+    await page.getByRole('button', { name: 'Go!' }).waitFor();
+    // The setting survived a reload, so the save is really being written.
+    await page.reload();
+    await tap('Settings');
+    expect(await page.getByLabel('Larger text').isChecked()).toBe(true);
+  }, 30_000);
+
+  it('opens offline after the first visit', async () => {
+    await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+    await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+    await page.context().setOffline(true);
+    await page.reload();
+    await heading(/Phone Zombies/);
+  }, 30_000);
+});

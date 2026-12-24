@@ -1,5 +1,6 @@
 import { MAX_HP, type Game } from '../game/sim';
 import type { Persona } from '../game/personas';
+import { t } from '../i18n';
 import { Toast } from './toast';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = ''): HTMLElementTagNameMap[K] {
@@ -44,7 +45,7 @@ export class Hud {
     }
     this.pause = el('button', 'icon-btn', 'II');
     this.pause.type = 'button';
-    this.pause.setAttribute('aria-label', 'Pause');
+    this.pause.setAttribute('aria-label', t('Pause'));
     top.append(this.heartsBox, this.timer, this.pause);
     const sub = el('div', 'hud-sub');
     sub.append(this.score, this.combo);
@@ -52,9 +53,9 @@ export class Hud {
     this.stamina.setAttribute('aria-hidden', 'true');
     this.progress.append(this.progressFill);
     this.progress.setAttribute('aria-hidden', 'true');
-    this.sprint = el('button', 'sprint', 'RUN');
+    this.sprint = el('button', 'sprint', t('RUN'));
     this.sprint.type = 'button';
-    this.sprint.setAttribute('aria-label', 'Run (hold)');
+    this.sprint.setAttribute('aria-label', t('Run (hold)'));
     this.toast.setAttribute('role', 'status');
     root.append(top, sub, this.stamina, this.progress, this.sprint, this.toast);
   }
@@ -69,7 +70,7 @@ export class Hud {
     const p = game.player;
     this.set('hp', String(p.hp), () => {
       this.hearts.forEach((h, i) => h.classList.toggle('lost', i >= p.hp));
-      this.heartsBox.setAttribute('aria-label', `${p.hp} of ${MAX_HP} hearts left`);
+      this.heartsBox.setAttribute('aria-label', t('{n} of {max} hearts left', { n: p.hp, max: MAX_HP }));
     });
     this.set('time', clock(game.timeLeft), () => {
       this.timer.textContent = clock(game.timeLeft);

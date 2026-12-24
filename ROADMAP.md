@@ -80,6 +80,10 @@ two modes and let the player pick:
   shape as well as a colour for colour-blind players, and a camera that sits a little closer on tall screens.
 - Done: colour-blind-safe colours, a one-handed mode (double-tap and hold to run, pause within thumb's reach) and
   sound cues for signs, crossings and doors. None has been tried by someone who needs it yet.
+- Done: a localisation scaffold (`src/i18n`). Text is keyed by its English, follows the device language once a
+  catalog exists, and `?lang=pseudo` shows what is not translatable yet. The core loop (menu, settings, how to play,
+  briefing, pause, results, messages in play) goes through it. Still plain English: the walking screens, stats,
+  outfits, backup, playtest report, challenges and the share text. No translation has been written: that needs a speaker.
 - Done: a steering bot (`tests/bot.ts`) that follows the route, dodges zombies and waits for the green man,
   and a regression test that keeps the shape of the difficulty curve. The slow full measurement is opt-in:
   `PZC_BALANCE=1 npx vitest run tests/balance.test.ts --silent=false`.
@@ -88,7 +92,7 @@ two modes and let the player pick:
   so the curve does slope, with noise from only 16 seeds a level. The bot reads exact zombie and
   signal state and has not been compared with a person, so these rates say nothing yet about how
   often people win. Real playtesting is needed to decide how steep the curve should be.
-- Still to do: performance profiling on a real low-end Android phone, a localisation scaffold.
+- Still to do: performance profiling on a real low-end Android phone.
   Lighthouse, run locally on the production build with mobile emulation: performance 92, accessibility 100,
   best practices 100, SEO 91, 34 KiB transferred. The weakest number is total blocking time (about 360 ms
   under CPU throttling); the one SEO miss is `robots.txt`, which only the local preview answers with the app

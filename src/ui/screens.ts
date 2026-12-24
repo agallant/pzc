@@ -6,6 +6,7 @@ import { PERSONAS } from '../game/personas';
 import { playtestReport, summarize } from '../game/playlog';
 import { ANNOUNCEMENTS_FROM, DANCERS_FROM, PRAMS_FROM } from '../game/level';
 import type { Level } from '../game/types';
+import { t, tn } from '../i18n';
 import type { Result } from '../game/sim';
 import type { Run, Save, Settings, WalkRecord } from '../platform/storage';
 import type { CalibrationEnd } from '../walk/calibrate';
@@ -63,7 +64,7 @@ function esc(s: string): string {
 }
 
 function starRow(n: number): string {
-  return `<span class="stars" role="img" aria-label="${n} of 3 stars">${[1, 2, 3].map((i) => `<span class="star${i <= n ? ' on' : ''}" aria-hidden="true">★</span>`).join('')}</span>`;
+  return `<span class="stars" role="img" aria-label="${t('{n} of 3 stars', { n })}">${[1, 2, 3].map((i) => `<span class="star${i <= n ? ' on' : ''}" aria-hidden="true">★</span>`).join('')}</span>`;
 }
 
 const TOGGLES: readonly (readonly [keyof Settings, string])[] = [
@@ -79,7 +80,7 @@ const TOGGLES: readonly (readonly [keyof Settings, string])[] = [
 ];
 
 function passButton(passes: number): string {
-  return passes > 0 ? `<button class="btn" data-action="pass">Use a free continue (${passes} left, earned by walking)</button>` : '';
+  return passes > 0 ? `<button class="btn" data-action="pass">${t('Use a free continue ({n} left, earned by walking)', { n: passes })}</button>` : '';
 }
 
 const TIPS = [
@@ -170,37 +171,37 @@ export class Screens {
     const n = save.run.level;
     const walk = save.walk;
     const inRun = save.run.level > 1 || save.run.score > 0;
-    const stats = save.highScore > 0 ? `<p class="muted">Best run <b>${save.highScore}</b> &middot; Furthest commute <b>${save.bestLevel}</b></p>` : '';
-    const runLine = inRun ? `<p class="muted">Run score <b>${save.run.score}</b> &middot; Continues used <b>${save.run.continues}</b></p>` : '';
+    const stats = save.highScore > 0 ? `<p class="muted">${t('Best run <b>{score}</b> &middot; Furthest commute <b>{n}</b>', { score: save.highScore, n: save.bestLevel })}</p>` : '';
+    const runLine = inRun ? `<p class="muted">${t('Run score <b>{score}</b> &middot; Continues used <b>{n}</b>', { score: save.run.score, n: save.run.continues })}</p>` : '';
     const today = dayKey();
     const streak = currentStreak(save.daily, today);
     const twist = dailyModifier(today);
     const dailyLabel =
       save.daily.last === today
-        ? `Daily commute done &middot; streak ${streak}`
+        ? t('Daily commute done &middot; streak {n}', { n: streak })
         : streak > 0
-          ? `Daily commute &middot; keep your ${streak}-day streak`
-          : `Daily commute${twist ? ` &middot; ${MODIFIERS[twist].name}` : ''}`;
+          ? t('Daily commute &middot; keep your {n}-day streak', { n: streak })
+          : `${t('Daily commute')}${twist ? ` &middot; ${t(MODIFIERS[twist].name)}` : ''}`;
     const week = currentWeek(save.week);
-    const weekLabel = week.rewarded ? `Weekly walk done &middot; ${week.steps}` : `Weekly walk &middot; ${week.steps}/${WEEKLY_GOAL}`;
+    const weekLabel = week.rewarded ? t('Weekly walk done &middot; {steps}', { steps: week.steps }) : t('Weekly walk &middot; {steps}/{goal}', { steps: week.steps, goal: WEEKLY_GOAL });
     const primary = walk
-      ? `<button class="btn primary" data-action="walk" data-autofocus>Walk to continue (${walk.pure}/${walk.required})</button>`
-      : `<button class="btn primary" data-action="play" data-autofocus>${n === 1 && !inRun ? 'Start commuting' : `Commute #${n}`}</button>`;
+      ? `<button class="btn primary" data-action="walk" data-autofocus>${t('Walk to continue ({done}/{needed})', { done: walk.pure, needed: walk.required })}</button>`
+      : `<button class="btn primary" data-action="play" data-autofocus>${n === 1 && !inRun ? t('Start commuting') : t('Commute #{n}', { n })}</button>`;
     this.show(
       `<div class="card menu">
-        <p class="eyebrow">An arcade commute</p>
+        <p class="eyebrow">${t('An arcade commute')}</p>
         <h1>Phone Zombies <span>Commute</span></h1>
-        <p class="lede">Cross the city to your train. Everyone else is staring at a phone. Don&rsquo;t get bumped. Don&rsquo;t become one of them.</p>
+        <p class="lede">${t('Cross the city to your train. Everyone else is staring at a phone. Don&rsquo;t get bumped. Don&rsquo;t become one of them.')}</p>
         ${primary}
         <button class="btn" data-action="daily">${dailyLabel}</button>
         ${walk ? '' : `<button class="btn" data-action="stroll">${weekLabel}</button>`}
         <div class="row">
-          <button class="btn" data-action="how">How to play</button>
-          <button class="btn" data-action="stats">Stats</button>
-          <button class="btn" data-action="settings">Settings</button>
+          <button class="btn" data-action="how">${t('How to play')}</button>
+          <button class="btn" data-action="stats">${t('Stats')}</button>
+          <button class="btn" data-action="settings">${t('Settings')}</button>
         </div>
         ${runLine}${stats}
-        ${updateReady || this.updateWaiting ? '<button class="btn banner" data-action="reload">New version ready. Tap to reload</button>' : ''}
+        ${updateReady || this.updateWaiting ? `<button class="btn banner" data-action="reload">${t('New version ready. Tap to reload')}</button>` : ''}
       </div>`,
       {
         play: () => this.actions.play(),
@@ -219,10 +220,10 @@ export class Screens {
   private how(save: Save, updateReady: boolean): void {
     this.show(
       `<div class="card">
-        <h2>How to play</h2>
-        <ul class="tips">${TIPS.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>
-        <p class="muted">Run out of hearts and you can only continue by taking a real walk, phone in your pocket. The further into a run, the longer the walk.</p>
-        <button class="btn primary" data-action="back" data-autofocus>Back</button>
+        <h2>${t('How to play')}</h2>
+        <ul class="tips">${TIPS.map((tip) => `<li>${esc(t(tip))}</li>`).join('')}</ul>
+        <p class="muted">${t('Run out of hearts and you can only continue by taking a real walk, phone in your pocket. The further into a run, the longer the walk.')}</p>
+        <button class="btn primary" data-action="back" data-autofocus>${t('Back')}</button>
       </div>`,
       { back: () => this.menu(save, updateReady) },
     );
@@ -232,19 +233,19 @@ export class Screens {
     const s = save.settings;
     this.show(
       `<div class="card wide">
-        <h2>Settings</h2>
+        <h2>${t('Settings')}</h2>
         <div class="toggles">
-          ${TOGGLES.map(([key, label]) => `<label class="toggle"><input type="checkbox" data-setting="${key}" ${s[key] ? 'checked' : ''} /> <span>${label}</span></label>`).join('')}
+          ${TOGGLES.map(([key, label]) => `<label class="toggle"><input type="checkbox" data-setting="${key}" ${s[key] ? 'checked' : ''} /> <span>${t(label)}</span></label>`).join('')}
         </div>
         <div class="actions">
-          <button class="btn" data-action="outfit">Outfit</button>
-          <button class="btn" data-action="gait">My walk</button>
-          <button class="btn" data-action="backup">Back up or restore progress</button>
-          <button class="btn" data-action="report">Playtest report</button>
-          <button class="btn danger" data-action="reset">Reset progress</button>
+          <button class="btn" data-action="outfit">${t('Outfit')}</button>
+          <button class="btn" data-action="gait">${t('My walk')}</button>
+          <button class="btn" data-action="backup">${t('Back up or restore progress')}</button>
+          <button class="btn" data-action="report">${t('Playtest report')}</button>
+          <button class="btn danger" data-action="reset">${t('Reset progress')}</button>
         </div>
-        <p class="muted build">Build ${esc(this.build)}</p>
-        <button class="btn primary" data-action="back" data-autofocus>Back</button>
+        <p class="muted build">${t('Build {build}', { build: esc(this.build) })}</p>
+        <button class="btn primary" data-action="back" data-autofocus>${t('Back')}</button>
       </div>`,
       {
         back: () => this.menu(save, updateReady),
@@ -256,7 +257,7 @@ export class Screens {
           if (el.dataset.armed) this.actions.reset();
           else {
             el.dataset.armed = '1';
-            el.textContent = 'Tap again to erase everything';
+            el.textContent = t('Tap again to erase everything');
           }
         },
       },
@@ -266,16 +267,16 @@ export class Screens {
   briefing(level: Level): void {
     const persona = PERSONAS[level.persona];
     const twist = level.modifier ? MODIFIERS[level.modifier] : null;
-    const who = level.persona === 'commuter' ? '' : `<p class="persona"><b>Today you are:</b> ${esc(persona.name)}</p>`;
+    const who = level.persona === 'commuter' ? '' : `<p class="persona"><b>${t('Today you are:')}</b> ${esc(t(persona.name))}</p>`;
     this.show(
       `<div class="card">
-        <p class="eyebrow">Commute #${level.number}</p>
-        <h2>${esc(level.from)} <span class="arrow" aria-label="to">&rarr;</span> ${esc(level.to)}</h2>
-        <p class="lede">Your train leaves from <b>Platform ${level.platform}</b>, <b>Car ${level.car}</b>. The doors close in <b>${level.timeLimit} seconds</b>.</p>
-        ${twist ? `<p class="persona"><b>${esc(twist.name)}:</b> ${esc(twist.blurb)}</p>` : ''}
+        <p class="eyebrow">${t('Commute #{n}', { n: level.number })}</p>
+        <h2>${esc(level.from)} <span class="arrow" aria-label="${t('to')}">&rarr;</span> ${esc(level.to)}</h2>
+        <p class="lede">${t('Your train leaves from <b>Platform {platform}</b>, <b>Car {car}</b>. The doors close in <b>{seconds} seconds</b>.', { platform: level.platform, car: level.car, seconds: level.timeLimit })}</p>
+        ${twist ? `<p class="persona"><b>${esc(t(twist.name))}:</b> ${esc(t(twist.blurb))}</p>` : ''}
         ${who}
-        ${tipsFor(level).map((tip) => `<p class="tip">${esc(tip)}</p>`).join('')}
-        <button class="btn primary" data-action="go" data-autofocus>Go!</button>
+        ${tipsFor(level).map((tip) => `<p class="tip">${esc(t(tip))}</p>`).join('')}
+        <button class="btn primary" data-action="go" data-autofocus>${t('Go!')}</button>
       </div>`,
       { go: () => this.actions.resume() },
     );
@@ -284,9 +285,9 @@ export class Screens {
   pause(): void {
     this.show(
       `<div class="card">
-        <h2>Paused</h2>
-        <button class="btn primary" data-action="resume" data-autofocus>Resume</button>
-        <button class="btn" data-action="quit">Quit to menu</button>
+        <h2>${t('Paused')}</h2>
+        <button class="btn primary" data-action="resume" data-autofocus>${t('Resume')}</button>
+        <button class="btn" data-action="quit">${t('Quit to menu')}</button>
       </div>`,
       { resume: () => this.actions.resume(), quit: () => this.actions.quit() },
     );
@@ -295,9 +296,9 @@ export class Screens {
   /** The share sheet where there is one; otherwise the same picture and link by other means. */
   private shareButtons(): string {
     return 'share' in navigator
-      ? '<button class="btn" data-action="share">Share and challenge a friend</button>'
-      : `<div class="row"><button class="btn" data-action="copyLink">Copy challenge link</button>
-         <button class="btn" data-action="picture">Save picture</button></div>`;
+      ? `<button class="btn" data-action="share">${t('Share and challenge a friend')}</button>`
+      : `<div class="row"><button class="btn" data-action="copyLink">${t('Copy challenge link')}</button>
+         <button class="btn" data-action="picture">${t('Save picture')}</button></div>`;
   }
 
   private shareHandlers(): Record<string, (el: HTMLElement) => void> {
@@ -307,7 +308,7 @@ export class Screens {
         el.textContent = this.actions.savePicture() ? 'Saved' : 'No picture yet';
       },
       copyLink: async (el) => {
-        el.textContent = (await this.actions.copyLink()) ? 'Copied' : 'Could not copy';
+        el.textContent = (await this.actions.copyLink()) ? t('Copied') : t('Could not copy');
       },
     };
   }
@@ -340,7 +341,7 @@ export class Screens {
         <p class="muted">${diff > 0 ? `${diff} more than their ${c.score}` : diff === 0 ? `Exactly their ${c.score}` : `${-diff} short of their ${c.score}`}</p>
         ${this.shareButtons()}
         <button class="btn" data-action="again">Play it again</button>
-        <button class="btn primary" data-action="quit" data-autofocus>Menu</button>
+        <button class="btn primary" data-action="quit" data-autofocus>${t('Menu')}</button>
       </div>`,
       { ...this.shareHandlers(), again: () => this.actions.playChallenge(c), quit: () => this.actions.quit() },
       false,
@@ -351,10 +352,10 @@ export class Screens {
     this.show(
       `<div class="card">
         <p class="eyebrow">Challenge, Commute #${c.level}</p>
-        <h2>Phone-zombified!</h2>
+        <h2>${t('Phone-zombified!')}</h2>
         <p class="lede">You covered ${progress}% of the way (${score} points). The score to beat is still ${c.score}.</p>
         <button class="btn primary" data-action="again" data-autofocus>Try again</button>
-        <button class="btn" data-action="quit">Menu</button>
+        <button class="btn" data-action="quit">${t('Menu')}</button>
       </div>`,
       { again: () => this.actions.playChallenge(c), quit: () => this.actions.quit() },
       false,
@@ -364,14 +365,14 @@ export class Screens {
   won(level: Level, r: Result, newBest: boolean): void {
     this.show(
       `<div class="card">
-        <p class="eyebrow">Commute #${level.number} complete</p>
-        <h2>You made the train!</h2>
+        <p class="eyebrow">${t('Commute #{n} complete', { n: level.number })}</p>
+        <h2>${t('You made the train!')}</h2>
         ${starRow(r.stars)}
-        <p class="score-big">${r.score}${newBest ? ' <span class="badge">New best</span>' : ''}</p>
-        <p class="muted">Time bonus ${r.timeBonus} &middot; Hearts bonus ${r.heartBonus}</p>
-        <button class="btn primary" data-action="next" data-autofocus>Next commute</button>
+        <p class="score-big">${r.score}${newBest ? ' <span class="badge">' + t('New best') + '</span>' : ''}</p>
+        <p class="muted">${t('Time bonus {time} &middot; Hearts bonus {hearts}', { time: r.timeBonus, hearts: r.heartBonus })}</p>
+        <button class="btn primary" data-action="next" data-autofocus>${t('Next commute')}</button>
         ${this.shareButtons()}
-        <button class="btn" data-action="quit">Menu</button>
+        <button class="btn" data-action="quit">${t('Menu')}</button>
       </div>`,
       { next: () => this.actions.next(), ...this.shareHandlers(), quit: () => this.actions.quit() },
       false,
@@ -381,12 +382,12 @@ export class Screens {
   lost(level: Level, score: number, progress: number, walk: WalkRecord, run: Run, passes: number): void {
     this.show(
       `<div class="card">
-        <p class="eyebrow">Commute #${level.number}</p>
-        <h2>Phone-zombified!</h2>
-        <p class="lede">You got bumped one time too many and ended up staring at your screen like everybody else. You covered ${progress}% of the way (${score} points).</p>
-        <button class="btn primary" data-action="walk" data-autofocus>Walk to continue</button>
+        <p class="eyebrow">${t('Commute #{n}', { n: level.number })}</p>
+        <h2>${t('Phone-zombified!')}</h2>
+        <p class="lede">${t('You got bumped one time too many and ended up staring at your screen like everybody else. You covered {percent}% of the way ({score} points).', { percent: progress, score })}</p>
+        <button class="btn primary" data-action="walk" data-autofocus>${t('Walk to continue')}</button>
         ${passButton(passes)}
-        <button class="btn" data-action="giveUp">Give up and start a new run</button>
+        <button class="btn" data-action="giveUp">${t('Give up and start a new run')}</button>
       </div>`,
       { walk: () => this.continueScreen(walk, run, passes), pass: () => this.actions.usePass(), giveUp: () => this.giveUpConfirm(walk, run, passes) },
       false,
@@ -435,7 +436,7 @@ export class Screens {
                <label class="toggle small"><input type="checkbox" id="loc" /> <span>Verify with my location for full credit (optional, stays on this phone)</span></label>`
         }
         ${ready ? '' : passButton(passes)}
-        <button class="btn quiet" data-action="giveUp">Give up and start a new run</button>
+        <button class="btn quiet" data-action="giveUp">${t('Give up and start a new run')}</button>
       </div>`,
       {
         live: () => this.actions.walkLive(),
@@ -468,7 +469,7 @@ export class Screens {
         <button class="btn primary" data-action="live" data-autofocus>Walk with the screen on</button>
         <button class="btn" data-action="lock">Lock my phone and walk</button>
         <label class="toggle small"><input type="checkbox" id="loc" /> <span>Verify with my location for full credit (optional, stays on this phone)</span></label>
-        <button class="btn quiet" data-action="quit">Menu</button>
+        <button class="btn quiet" data-action="quit">${t('Menu')}</button>
       </div>`,
       {
         live: () => this.actions.strollLive(),
@@ -557,7 +558,7 @@ export class Screens {
           ${row('Outfits unlocked', `${unlocked} / ${OUTFITS.length}`)}
         </dl>
         ${this.runsList(save)}
-        <button class="btn primary" data-action="back" data-autofocus>Back</button>
+        <button class="btn primary" data-action="back" data-autofocus>${t('Back')}</button>
       </div>`,
       { back: () => this.menu(save, updateReady) },
     );
@@ -566,7 +567,7 @@ export class Screens {
   /** The best finished runs on this device, plus the run in progress. */
   private runsList(save: Save): string {
     const item = (label: string, score: number, commutes: number): string =>
-      `<li><span>${label}<small class="muted">${commutes} commute${commutes === 1 ? '' : 's'}</small></span><b>${score}</b></li>`;
+      `<li><span>${label}<small class="muted">${tn(commutes, '{n} commute', '{n} commutes')}</small></span><b>${score}</b></li>`;
     const rows = save.runs.map((r, i) => item(`<span aria-hidden="true">${i + 1}.</span> ${r.day ? esc(r.day) : 'Earlier'}`, r.score, r.commutes));
     if (save.run.score > 0) rows.push(item('Now', save.run.score, save.run.level - 1));
     if (rows.length === 0) return '';
@@ -587,7 +588,7 @@ export class Screens {
             <span>${esc(o.name)}<small>${open ? (on ? 'Wearing' : 'Tap to wear') : `Walk ${o.steps - steps} more steps`}</small></span>
           </button>`;
         }).join('')}</div>
-        <button class="btn primary" data-action="back" data-autofocus>Back</button>
+        <button class="btn primary" data-action="back" data-autofocus>${t('Back')}</button>
       </div>`,
       {
         pick: (el) => {
@@ -614,7 +615,7 @@ export class Screens {
         <label class="field"><span>or choose a backup file</span><input type="file" id="impfile" accept=".json,application/json" /></label>
         <button class="btn" data-action="import">Restore</button>
         ${message ? `<p class="notice" role="alert">${esc(message)}</p>` : ''}
-        <button class="btn primary" data-action="back" data-autofocus>Back</button>
+        <button class="btn primary" data-action="back" data-autofocus>${t('Back')}</button>
       </div>`,
       {
         copy: () => this.actions.copyBackup(),
@@ -676,7 +677,7 @@ export class Screens {
           <input id="height" type="number" inputmode="numeric" min="${MIN_HEIGHT}" max="${MAX_HEIGHT}" step="1" value="${heightCm ?? ''}" /></label>
         <button class="btn" data-action="height">Save height</button>
         ${cadence !== null || heightCm !== null ? '<button class="btn quiet" data-action="clear">Use typical values</button>' : ''}
-        <button class="btn primary" data-action="back" data-autofocus>Back</button>
+        <button class="btn primary" data-action="back" data-autofocus>${t('Back')}</button>
       </div>`,
       {
         measure: () => this.measuring(save, updateReady),
@@ -768,7 +769,7 @@ export class Screens {
               </div>
               <button class="btn quiet" data-action="clear">Clear this log</button>`
         }
-        <button class="btn primary" data-action="back" data-autofocus>Back</button>
+        <button class="btn primary" data-action="back" data-autofocus>${t('Back')}</button>
       </div>`,
       {
         copy: async () => {
@@ -791,13 +792,13 @@ export class Screens {
     this.show(
       `<div class="card">
         <p class="eyebrow">Daily commute</p>
-        <h2>You made the train!</h2>
+        <h2>${t('You made the train!')}</h2>
         ${starRow(r.stars)}
         <p class="score-big">${r.score}</p>
-        <p class="muted">Today&rsquo;s best ${best} &middot; Streak <b>${streak}</b> day${streak === 1 ? '' : 's'}</p>
+        <p class="muted">Today&rsquo;s best ${best} &middot; ${tn(streak, 'Streak <b>{n}</b> day', 'Streak <b>{n}</b> days')}</p>
         ${this.shareButtons()}
         <button class="btn" data-action="again">Beat your score</button>
-        <button class="btn primary" data-action="quit" data-autofocus>Menu</button>
+        <button class="btn primary" data-action="quit" data-autofocus>${t('Menu')}</button>
       </div>`,
       { ...this.shareHandlers(), again: () => this.actions.playDaily(), quit: () => this.actions.quit() },
       false,
@@ -809,10 +810,10 @@ export class Screens {
     this.show(
       `<div class="card">
         <p class="eyebrow">Daily commute</p>
-        <h2>Phone-zombified!</h2>
+        <h2>${t('Phone-zombified!')}</h2>
         <p class="lede">You covered ${progress}% of today&rsquo;s commute (${score} points). Everyone gets the same commute today, so you can try it again.</p>
         <button class="btn primary" data-action="again" data-autofocus>Try again</button>
-        <button class="btn" data-action="quit">Menu</button>
+        <button class="btn" data-action="quit">${t('Menu')}</button>
       </div>`,
       { again: () => this.actions.playDaily(), quit: () => this.actions.quit() },
       false,

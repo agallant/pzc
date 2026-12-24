@@ -1,5 +1,6 @@
 import type { WalkRecord } from '../platform/storage';
 import { checkInCredit } from './credit';
+import { pace, type Gait } from './gait';
 import { PostureTracker } from './posture';
 import { keepScreenOn, requestMotion, type MotionPermission } from './sensors';
 import { StepDetector } from './stepDetector';
@@ -46,6 +47,7 @@ export class LiveWalk {
 
   constructor(
     private readonly walk: WalkRecord,
+    private readonly gait: Gait,
     private readonly onView: (view: LiveView) => void,
     private readonly onProgress: (pure: number) => void,
   ) {}
@@ -160,7 +162,7 @@ export class LiveWalk {
       return;
     }
     if (this.hiddenAt === null) return;
-    const credit = checkInCredit({ awayMs: now - this.hiddenAt });
+    const credit = checkInCredit({ awayMs: now - this.hiddenAt, ...pace(this.gait) });
     this.hiddenAt = null;
     if (credit.steps > 0) {
       const before = this.walk.pure;

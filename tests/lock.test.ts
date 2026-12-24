@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { WalkRecord } from '../src/platform/storage';
 import { beginLock, checkIn } from '../src/walk/lock';
 
+const TYPICAL = { cadence: null, heightCm: null };
 const here = { latitude: 35, longitude: 139, accuracy: 5 };
 
 /** A geolocation whose pending requests are answered by hand. */
@@ -9,8 +10,8 @@ function fakeGeolocation() {
   const pending: Array<() => void> = [];
   vi.stubGlobal('navigator', {
     geolocation: {
-      getCurrentPosition: (ok: (p: { coords: typeof here }) => void) => {
-        pending.push(() => ok({ coords: here }));
+      getCurrentPosition: (ok: (p: { coords: typeof here; timestamp: number }) => void) => {
+        pending.push(() => ok({ coords: here, timestamp: 1_000 }));
       },
     },
   });
@@ -54,7 +55,7 @@ describe('lock races', () => {
     const pending = fakeGeolocation();
     const walk = walkRecord();
     walk.lock = { at: 0, hiddenAt: null, hiddenMs: 20 * 60_000, locate: true, fix: { lat: 35, lon: 139, accuracy: 5 } };
-    const checking = checkIn(walk, 20 * 60_000);
+    const checking = checkIn(walk, TYPICAL, 20 * 60_000);
     walk.lock = null;
     await answerAll(pending);
     const outcome = await checking;
@@ -66,7 +67,7 @@ describe('lock races', () => {
     const pending = fakeGeolocation();
     const walk = walkRecord();
     const started = beginLock(walk, true);
-    const checking = checkIn(walk, 20 * 60_000);
+    const checking = checkIn(walk, TYPICAL, 20 * 60_000);
     let settled = false;
     void checking.then(() => (settled = true));
     await Promise.resolve();
@@ -84,7 +85,7 @@ describe('lock races', () => {
     const pending = fakeGeolocation();
     const walk = walkRecord();
     walk.lock = { at: 0, hiddenAt: null, hiddenMs: 20 * 60_000, locate: true, fix: null };
-    const checking = checkIn(walk, 20 * 60_000);
+    const checking = checkIn(walk, TYPICAL, 20 * 60_000);
     await answerAll(pending);
     const outcome = await checking;
     expect(outcome.locationFailed).toBe(true);
@@ -95,7 +96,7 @@ describe('lock races', () => {
     const pending = fakeGeolocation();
     const walk = walkRecord();
     const started = beginLock(walk, true);
-    const checking = checkIn(walk, 20 * 60_000);
+    const checking = checkIn(walk, TYPICAL, 20 * 60_000);
     walk.lock = null;
     pending.shift()?.();
     await started;

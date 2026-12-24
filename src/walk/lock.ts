@@ -1,5 +1,6 @@
 import type { LockRecord, WalkRecord } from '../platform/storage';
 import { checkInCredit, type Credit } from './credit';
+import { pace, type Gait } from './gait';
 import { getFix } from './sensors';
 
 /** First location readings still in flight. A check-in waits for these instead of reading a null fix as "no location asked". */
@@ -42,7 +43,7 @@ export interface CheckInOutcome {
 }
 
 /** Ends the segment and adds its credit to the walk. */
-export async function checkIn(walk: WalkRecord, now = Date.now()): Promise<CheckInOutcome> {
+export async function checkIn(walk: WalkRecord, gait: Gait, now = Date.now()): Promise<CheckInOutcome> {
   const lock = walk.lock;
   if (!lock) return { credit: { steps: 0, verified: false, reason: 'too short' }, locationFailed: false };
   noteVisibility(lock, false, now);
@@ -52,7 +53,7 @@ export async function checkIn(walk: WalkRecord, now = Date.now()): Promise<Check
   const wantsLocation = lock.locate;
   const to = wantsLocation ? await getFix() : null;
   if (walk.lock !== lock) return stale;
-  const credit = checkInCredit({ awayMs: lock.hiddenMs, elapsedMs: now - lock.at, from: lock.fix, to });
+  const credit = checkInCredit({ awayMs: lock.hiddenMs, elapsedMs: now - lock.at, from: lock.fix, to, ...pace(gait) });
   walk.pure = Math.min(walk.required, walk.pure + credit.steps);
   walk.lock = null;
   return { credit, locationFailed: wantsLocation && (!lock.fix || !to) };

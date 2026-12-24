@@ -15,7 +15,9 @@ import { exportSave, importSave, loadSave, resetSave, writeSave, type Save } fro
 import { Hud } from './ui/hud';
 import { Screens } from './ui/screens';
 import { WalkScreen } from './ui/walkScreen';
+import { Calibration } from './walk/calibrate';
 import { stepsRequired } from './walk/credit';
+import { cleanHeight } from './walk/gait';
 import { LiveWalk } from './walk/live';
 import { beginLock, checkIn, noteVisibility } from './walk/lock';
 
@@ -73,6 +75,8 @@ function makeDemo(): Game {
   g.zombies = g.zombies.filter((z) => Math.abs(z.y - g.player.y) < 14);
   return g;
 }
+
+let calibration: Calibration | null = null;
 
 const screens = new Screens(
   screenRoot,
@@ -151,6 +155,33 @@ const screens = new Screens(
     },
     downloadReport: (text) => downloadFile(reportFile(text)),
     shareReport: (text) => void shareFile(reportFile(text), 'Phone Zombies Commute playtest'),
+    measurePace: (onSteps, onEnd) => {
+      calibration?.stop();
+      calibration = new Calibration(onSteps, (end) => {
+        calibration = null;
+        if ('cadence' in end) {
+          save.gait.cadence = end.cadence;
+          writeSave(save);
+          sfx.play('win');
+          vibrate([120, 60, 120]);
+        }
+        onEnd(end);
+      });
+      void sfx.unlock();
+      void calibration.start();
+    },
+    stopMeasuring: () => {
+      calibration?.stop();
+      calibration = null;
+    },
+    setHeight: (cm) => {
+      save.gait.heightCm = cleanHeight(cm);
+      writeSave(save);
+    },
+    resetGait: () => {
+      save.gait = { cadence: null, heightCm: null };
+      writeSave(save);
+    },
     clearLog: () => {
       save.log = [];
       writeSave(save);
@@ -424,6 +455,7 @@ function walkLive(): void {
   let countedZombie = walk.zombie;
   const session = new LiveWalk(
     walk,
+    save.gait,
     (view) => {
       walkScreen.update(view);
       if (view.phase === 'done' && !wasDone) {
@@ -486,7 +518,7 @@ async function doCheckIn(): Promise<void> {
   const before = walk.pure;
   let outcome: Awaited<ReturnType<typeof checkIn>>;
   try {
-    outcome = await checkIn(walk);
+    outcome = await checkIn(walk, save.gait);
   } finally {
     checkingIn = false;
   }

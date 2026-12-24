@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { checkInCredit, haversine, stepsRequired } from '../src/walk/credit';
+import { CadenceMeter, cleanCadence, cleanHeight, MAX_CADENCE, pace } from '../src/walk/gait';
 import { PostureTracker } from '../src/walk/posture';
 import { StepDetector } from '../src/walk/stepDetector';
 
@@ -116,6 +117,21 @@ describe('check-in credit', () => {
     expect(walked.verified).toBe(true);
   });
 
+  it('uses the time between the readings, so a slow final fix is not mistaken for a vehicle', () => {
+    // 90 m walked in 30 s of lock time plus 40 s before the last reading arrived: 1.3 m/s, not 3 m/s.
+    const from = { lat: 35, lon: 139, accuracy: 0, at: 1_000_000 };
+    const to = { lat: 35.00082, lon: 139, accuracy: 0, at: 1_070_000 };
+    expect(checkInCredit({ awayMs: 30_000, from: { ...from, at: undefined }, to }).reason).toBe('vehicle');
+    expect(checkInCredit({ awayMs: 30_000, from, to }).reason).toBeUndefined();
+  });
+
+  it('ignores reading times that make no sense, so a broken clock cannot hide a car', () => {
+    const from = { lat: 35, lon: 139, accuracy: 0, at: 0 };
+    for (const at of [1_000, -5_000, 9e12]) {
+      expect(checkInCredit({ awayMs: 5 * 60_000, from, to: { lat: 35.09, lon: 139, accuracy: 0, at } }).reason).toBe('vehicle');
+    }
+  });
+
   const here = { lat: 35.68, lon: 139.76, accuracy: 10 };
 
   it('credits nothing for a very short absence', () => {
@@ -170,5 +186,40 @@ describe('check-in credit', () => {
     for (let i = 1; i < needs.length; i++) expect(needs[i]).toBeGreaterThanOrEqual(needs[i - 1] as number);
     expect(needs[0]).toBe(100);
     expect(needs[needs.length - 1]).toBe(1500);
+  });
+});
+
+describe('gait', () => {
+  it('measures the pace of a steady walk', () => {
+    for (const spm of [85, 105, 125]) {
+      const detector = new StepDetector();
+      const meter = new CadenceMeter();
+      let cadence: number | null = null;
+      for (let i = 0; i < 60 * 60 && cadence === null; i++) {
+        const t = i / 60;
+        const r = detector.push(t, 0, 9.81 + 3 * Math.max(0, Math.sin((2 * Math.PI * spm * t) / 60)) ** 2, 1);
+        cadence = meter.push(t, r.steps, r.walking);
+      }
+      expect(cadence).not.toBeNull();
+      expect(Math.abs((cadence as number) - spm)).toBeLessThanOrEqual(3);
+    }
+  });
+
+  it('starts again when the walker stops', () => {
+    const meter = new CadenceMeter();
+    for (let i = 0; i < 30; i++) meter.push(i * 0.6, 1, true);
+    expect(meter.steps).toBeGreaterThan(20);
+    meter.push(20, 0, false);
+    expect(meter.steps).toBe(0);
+  });
+
+  it('uses typical values until told otherwise, and keeps odd ones in range', () => {
+    expect(pace({ cadence: null, heightCm: null })).toEqual({ cadence: 100, stride: 0.74 });
+    expect(pace({ cadence: 112, heightCm: 180 }).cadence).toBe(112);
+    expect(pace({ cadence: 112, heightCm: 180 }).stride).toBeCloseTo(0.745, 2);
+    expect(cleanCadence(400)).toBe(MAX_CADENCE);
+    expect(cleanCadence('fast')).toBeNull();
+    expect(cleanHeight(20)).toBeNull();
+    expect(cleanHeight(171.6)).toBe(172);
   });
 });

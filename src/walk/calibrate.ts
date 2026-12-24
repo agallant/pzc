@@ -27,6 +27,11 @@ export class Calibration {
       this.end({ error: permission });
       return;
     }
+    if (document.hidden) {
+      // The screen went off while the permission prompt was up, before anything was listening for that.
+      this.end({ error: 'interrupted' });
+      return;
+    }
     window.addEventListener('devicemotion', this.onMotion);
     document.addEventListener('visibilitychange', this.onVisibility);
     this.timer = window.setTimeout(() => this.end({ error: 'unsupported' }), NO_SENSOR_MS);

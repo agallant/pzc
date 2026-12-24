@@ -101,6 +101,8 @@ export class Screens {
 
   private show(html: string, handlers: Record<string, (el: HTMLElement) => void>, dim = true): void {
     this.shown += 1;
+    // Whatever replaces the measuring screen, a measurement nobody is watching must not go on to change the pace.
+    this.actions.stopMeasuring();
     this.root.innerHTML = html;
     this.root.classList.add('open');
     this.root.classList.toggle('dim', dim);
@@ -538,10 +540,7 @@ export class Screens {
         <button class="btn" data-action="cancel" data-autofocus>Cancel</button>
       </div>`,
       {
-        cancel: () => {
-          this.actions.stopMeasuring();
-          this.gait(save, updateReady);
-        },
+        cancel: () => this.gait(save, updateReady),
       },
     );
     const screen = this.shown;
@@ -562,7 +561,7 @@ export class Screens {
             updateReady,
             {
               denied: 'Motion access was denied. Allow it in your browser settings to measure your pace.',
-              unsupported: 'This device does not share motion sensors with the browser, so typical pace is used.',
+              unsupported: 'This device does not share motion sensors with the browser, so your pace cannot be measured here. Nothing was changed.',
               interrupted: 'Measuring stopped because the screen went off or you left the game. Keep the screen on and try again.',
             }[end.error],
           );

@@ -118,11 +118,17 @@ describe('check-in credit', () => {
   });
 
   it('uses the time between the readings, so a slow final fix is not mistaken for a vehicle', () => {
-    // 90 m walked in 30 s of lock time plus 40 s before the last reading arrived: 1.3 m/s, not 3 m/s.
+    // 91 m walked in 30 s of lock time plus 15 s before the last reading arrived: 2 m/s, not 3 m/s.
     const from = { lat: 35, lon: 139, accuracy: 0, at: 1_000_000 };
-    const to = { lat: 35.00082, lon: 139, accuracy: 0, at: 1_070_000 };
+    const to = { lat: 35.00082, lon: 139, accuracy: 0, at: 1_045_000 };
     expect(checkInCredit({ awayMs: 30_000, from: { ...from, at: undefined }, to }).reason).toBe('vehicle');
     expect(checkInCredit({ awayMs: 30_000, from, to }).reason).toBeUndefined();
+  });
+
+  it('ignores a gap longer than the location requests can explain, as when the clock is corrected in between', () => {
+    const from = { lat: 35, lon: 139, accuracy: 0, at: 1_000_000 };
+    const to = { lat: 35.0014, lon: 139, accuracy: 0, at: 1_081_000 };
+    expect(checkInCredit({ awayMs: 30_000, from, to }).reason).toBe('vehicle');
   });
 
   it('ignores reading times that make no sense, so a broken clock cannot hide a car', () => {

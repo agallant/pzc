@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 const release = vi.fn();
 vi.mock('../src/walk/sensors', () => ({ requestMotion: async () => 'granted', keepScreenOn: async () => release }));
 
+import { parseSave } from '../src/platform/storage';
+import { Screens, type ScreenActions } from '../src/ui/screens';
 import { Calibration, type CalibrationEnd } from '../src/walk/calibrate';
 
 let hidden = false;
@@ -47,6 +49,28 @@ describe('measuring the pace', () => {
     walk(20, 60);
     expect(ends).toEqual([{ error: 'interrupted' }]);
     expect(release).toHaveBeenCalledTimes(1);
+  });
+
+  it('says it was interrupted if the screen went off during the permission prompt', async () => {
+    const ends: CalibrationEnd[] = [];
+    const started = new Calibration(() => {}, (end) => ends.push(end)).start();
+    hidden = true;
+    await started;
+    expect(ends).toEqual([{ error: 'interrupted' }]);
+  });
+
+  it('stops when any other screen replaces the measuring screen', () => {
+    const root = document.createElement('div');
+    const calls: string[] = [];
+    const actions = { measurePace: () => calls.push('measure'), stopMeasuring: () => calls.push('stop') } as unknown as ScreenActions;
+    const screens = new Screens(root, actions, 'test');
+    const save = parseSave({});
+    screens.gait(save, false);
+    root.querySelector<HTMLElement>('[data-action="measure"]')?.click();
+    expect(calls.at(-1)).toBe('measure');
+    // What an app update does while the menu's screens are open.
+    screens.menu(save, true);
+    expect(calls.at(-1)).toBe('stop');
   });
 
   it('reports nothing after being cancelled', async () => {

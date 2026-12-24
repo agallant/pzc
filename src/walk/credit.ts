@@ -35,6 +35,8 @@ export const MIN_AWAY_SECONDS = 20;
 export const MAX_AWAY_SECONDS = 20 * 60;
 /** Fraction of a full walk credited when nothing backs up the time away. */
 export const HONOUR_RATE = 0.7;
+/** How much longer than the lock the readings can be apart: each location request gives up after 9 seconds. */
+const FIX_WAIT_SECONDS = 20;
 const MAX_WALK_SPEED = 3.0; // m/s: beyond this it is a bike or a car, not a walk
 
 export function haversine(a: Fix, b: Fix): number {
@@ -53,7 +55,7 @@ export function haversine(a: Fix, b: Fix): number {
 function secondsBetween(from: Fix, to: Fix, elapsed: number): number {
   if (from.at === undefined || to.at === undefined) return elapsed;
   const gap = (to.at - from.at) / 1000;
-  return gap >= MIN_AWAY_SECONDS && gap <= elapsed + 60 ? gap : elapsed;
+  return gap >= MIN_AWAY_SECONDS && gap <= elapsed + FIX_WAIT_SECONDS ? gap : elapsed;
 }
 
 /**

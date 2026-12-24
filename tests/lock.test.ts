@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { WalkRecord } from '../src/platform/storage';
-import { beginLock, checkIn } from '../src/walk/lock';
+import { beginLock, checkIn, noteVisibility } from '../src/walk/lock';
 
 const TYPICAL = { cadence: null, heightCm: null };
 const here = { latitude: 35, longitude: 139, accuracy: 5 };
@@ -104,5 +104,23 @@ describe('lock races', () => {
     expect(pending).toHaveLength(0);
     const outcome = await checking;
     expect(outcome.stale).toBe(true);
+  });
+});
+
+describe('location readings', () => {
+  it('keep their own times from the first request to the credit', async () => {
+    // Walked for 45 s between the readings, but only 30 s of it before the check-in: 3 m/s by the lock's times, 2 m/s really.
+    const readings = [
+      { coords: here, timestamp: 1_000_000 },
+      { coords: { ...here, latitude: 35.00091 }, timestamp: 1_045_000 },
+    ];
+    vi.stubGlobal('navigator', { geolocation: { getCurrentPosition: (ok: (p: unknown) => void) => ok(readings.shift()) } });
+    vi.stubGlobal('document', { hidden: false });
+    const walk = walkRecord();
+    await beginLock(walk, true, 1_000_000);
+    if (walk.lock) noteVisibility(walk.lock, true, 1_000_000);
+    const { credit } = await checkIn(walk, TYPICAL, 1_030_000);
+    expect(credit).toMatchObject({ verified: true, steps: 50 });
+    expect(walk.pure).toBe(50);
   });
 });

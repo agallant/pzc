@@ -5,6 +5,8 @@ import { playtestReport, summarize } from '../game/playlog';
 import type { Level } from '../game/types';
 import type { Result } from '../game/sim';
 import type { Run, Save, Settings, WalkRecord } from '../platform/storage';
+import type { CalibrationEnd } from '../walk/calibrate';
+import { CALIBRATION_STEPS, MAX_HEIGHT, MIN_HEIGHT, pace } from '../walk/gait';
 import type { CheckInOutcome } from '../walk/lock';
 
 export interface ScreenActions {
@@ -34,6 +36,11 @@ export interface ScreenActions {
   downloadReport(text: string): void;
   shareReport(text: string): void;
   clearLog(): void;
+  /** Call straight from a tap: iOS asks for motion access then. */
+  measurePace(onSteps: (steps: number) => void, onEnd: (end: CalibrationEnd) => void): void;
+  stopMeasuring(): void;
+  setHeight(cm: number | null): void;
+  resetGait(): void;
 }
 
 function esc(s: string): string {
@@ -94,6 +101,8 @@ export class Screens {
 
   private show(html: string, handlers: Record<string, (el: HTMLElement) => void>, dim = true): void {
     this.shown += 1;
+    // Whatever replaces the measuring screen, a measurement nobody is watching must not go on to change the pace.
+    this.actions.stopMeasuring();
     this.root.innerHTML = html;
     this.root.classList.add('open');
     this.root.classList.toggle('dim', dim);
@@ -172,6 +181,7 @@ export class Screens {
         </div>
         <div class="actions">
           <button class="btn" data-action="outfit">Outfit</button>
+          <button class="btn" data-action="gait">My walk</button>
           <button class="btn" data-action="backup">Back up or restore progress</button>
           <button class="btn" data-action="report">Playtest report</button>
           <button class="btn danger" data-action="reset">Reset progress</button>
@@ -182,6 +192,7 @@ export class Screens {
       {
         back: () => this.menu(save, updateReady),
         outfit: () => this.outfits(save, updateReady),
+        gait: () => this.gait(save, updateReady),
         backup: () => this.backup(save, updateReady),
         report: () => this.report(save, updateReady),
         reset: (el) => {
@@ -475,6 +486,87 @@ export class Screens {
     pick?.addEventListener('change', () => {
       if (paste && pick.files?.length) paste.value = '';
     });
+  }
+
+  /** The player's own pace and step length, used to credit walks taken with the screen off. */
+  gait(save: Save, updateReady: boolean, message = '', good = false): void {
+    const { cadence, heightCm } = save.gait;
+    const p = pace(save.gait);
+    const usual = (own: boolean): string => (own ? '' : ' (typical)');
+    this.show(
+      `<div class="card">
+        <h2>My walk</h2>
+        <p class="muted">Used to work out your steps when the screen is off. Everyone starts with typical values; your own are fairer.</p>
+        <dl class="stats">
+          <div class="stat"><dt>Pace${usual(cadence !== null)}</dt><dd>${p.cadence} steps/min</dd></div>
+          <div class="stat"><dt>Step length${usual(heightCm !== null)}</dt><dd>${Math.round(p.stride * 100)} cm</dd></div>
+        </dl>
+        ${message ? `<p class="notice${good ? ' good' : ''}" role="${good ? 'status' : 'alert'}">${esc(message)}</p>` : ''}
+        <button class="btn" data-action="measure">Measure my pace</button>
+        <label class="field"><span>Your height in cm (${MIN_HEIGHT} to ${MAX_HEIGHT}), to estimate your step length</span>
+          <input id="height" type="number" inputmode="numeric" min="${MIN_HEIGHT}" max="${MAX_HEIGHT}" step="1" value="${heightCm ?? ''}" /></label>
+        <button class="btn" data-action="height">Save height</button>
+        ${cadence !== null || heightCm !== null ? '<button class="btn quiet" data-action="clear">Use typical values</button>' : ''}
+        <button class="btn primary" data-action="back" data-autofocus>Back</button>
+      </div>`,
+      {
+        measure: () => this.measuring(save, updateReady),
+        height: () => {
+          const text = this.root.querySelector<HTMLInputElement>('#height')?.value.trim() ?? '';
+          const cm = Number(text);
+          if (text !== '' && !(cm >= MIN_HEIGHT && cm <= MAX_HEIGHT)) {
+            this.gait(save, updateReady, `Enter a height between ${MIN_HEIGHT} and ${MAX_HEIGHT} cm.`);
+            return;
+          }
+          this.actions.setHeight(text === '' ? null : cm);
+          this.gait(save, updateReady, 'Saved.', true);
+        },
+        clear: () => {
+          this.actions.resetGait();
+          this.gait(save, updateReady);
+        },
+        back: () => this.settings(save, updateReady),
+      },
+    );
+  }
+
+  private measuring(save: Save, updateReady: boolean): void {
+    this.show(
+      `<div class="card walkcard">
+        <h2>Walk normally</h2>
+        <p class="lede">Leave the screen on, put the phone in your pocket and walk at your usual pace for about half a minute. It buzzes or chimes when it is done. If you stop, it starts again.</p>
+        <div class="meter" aria-hidden="true"><div class="meter-fill" id="paceFill" style="width:0"></div></div>
+        <p class="muted" id="paceStatus" role="status">Waiting for your first steps</p>
+        <button class="btn" data-action="cancel" data-autofocus>Cancel</button>
+      </div>`,
+      {
+        cancel: () => this.gait(save, updateReady),
+      },
+    );
+    const screen = this.shown;
+    const fill = this.root.querySelector<HTMLElement>('#paceFill');
+    const status = this.root.querySelector<HTMLElement>('#paceStatus');
+    this.actions.measurePace(
+      (steps) => {
+        if (fill) fill.style.width = `${Math.min(100, (100 * steps) / CALIBRATION_STEPS)}%`;
+        // Every tenth step is plenty for a screen reader.
+        if (status && steps % 10 === 0) status.textContent = steps === 0 ? 'You stopped. Start again when you are ready' : `${steps} of ${CALIBRATION_STEPS} steps`;
+      },
+      (end) => {
+        if (screen !== this.shown) return;
+        if ('cadence' in end) this.gait(save, updateReady, `Done: ${end.cadence} steps a minute.`, true);
+        else
+          this.gait(
+            save,
+            updateReady,
+            {
+              denied: 'Motion access was denied. Allow it in your browser settings to measure your pace.',
+              unsupported: 'This device does not share motion sensors with the browser, so your pace cannot be measured here. Nothing was changed.',
+              interrupted: 'Measuring stopped because the screen went off or you left the game. Keep the screen on and try again.',
+            }[end.error],
+          );
+      },
+    );
   }
 
   /** How recent commutes went, to send to whoever is tuning the game. Nothing is sent from here by itself. */

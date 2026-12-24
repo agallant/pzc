@@ -3,6 +3,7 @@ import { OUTFITS, isUnlocked } from '../game/outfits';
 import { PERSONAS } from '../game/personas';
 import { MAX_ATTEMPTS, type Attempt } from '../game/playlog';
 import type { Fix } from '../walk/credit';
+import { cleanCadence, cleanHeight, type Gait } from '../walk/gait';
 
 export interface Settings {
   sound: boolean;
@@ -83,6 +84,8 @@ export interface Save {
   stars: Record<number, number>;
   walk: WalkRecord | null;
   settings: Settings;
+  /** The player's own walking pace and height, if they gave them. */
+  gait: Gait;
 }
 
 const KEY = 'pzc:save:v1';
@@ -101,6 +104,7 @@ function fresh(): Save {
     stars: {},
     walk: null,
     settings: { sound: true, haptics: true, leftHanded: false, bigControls: false, largeText: false, music: true },
+    gait: { cadence: null, heightCm: null },
   };
 }
 
@@ -111,7 +115,9 @@ function fix(raw: unknown): Fix | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const f = raw as Partial<Fix>;
   if (typeof f.lat !== 'number' || typeof f.lon !== 'number' || !Number.isFinite(f.lat + f.lon)) return null;
-  return { lat: f.lat, lon: f.lon, accuracy: num(f.accuracy, 50) };
+  const clean: Fix = { lat: f.lat, lon: f.lon, accuracy: num(f.accuracy, 50) };
+  if (typeof f.at === 'number' && Number.isFinite(f.at) && f.at > 0) clean.at = f.at;
+  return clean;
 }
 
 function walk(raw: unknown): WalkRecord | null {
@@ -233,6 +239,7 @@ function sane(raw: unknown): Save {
       largeText: r.settings?.largeText === true,
       music: r.settings?.music !== false,
     },
+    gait: { cadence: cleanCadence(r.gait?.cadence), heightCm: cleanHeight(r.gait?.heightCm) },
   };
 }
 

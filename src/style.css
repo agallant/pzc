@@ -661,6 +661,7 @@ h2 {
   color: var(--muted);
 }
 .field textarea,
+.field input[type='number'],
 .field input[type='file'] {
   width: 100%;
   border-radius: 10px;
@@ -672,6 +673,12 @@ h2 {
   padding: 8px;
   -webkit-user-select: text;
   user-select: text;
+}
+
+/* 16px keeps iOS Safari from zooming the page in when the field is focused. */
+.field input[type='number'] {
+  min-height: 48px;
+  font-size: max(16px, 1rem);
 }
 
 .hud.left-handed .sprint {

@@ -47,6 +47,15 @@ describe('parseSave', () => {
   });
 });
 
+describe('gait and fixes', () => {
+  it('keeps a sensible pace and height and the time of a fix', () => {
+    const s = parseSave({ gait: { cadence: 118, heightCm: 165 }, walk: { required: 10, lock: { at: 1, fix: { lat: 1, lon: 2, accuracy: 5, at: 1234 } } } });
+    expect(s.gait).toEqual({ cadence: 118, heightCm: 165 });
+    expect(s.walk?.lock?.fix?.at).toBe(1234);
+    expect(parseSave({ gait: 'no' }).gait).toEqual({ cadence: null, heightCm: null });
+  });
+});
+
 describe('runs', () => {
   it('starts with no finished runs', () => {
     expect(parseSave({}).runs).toEqual([]);

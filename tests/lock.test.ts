@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { WalkRecord } from '../src/platform/storage';
-import { beginLock, checkIn } from '../src/walk/lock';
+import { beginLock, checkIn, noteVisibility } from '../src/walk/lock';
 
+const TYPICAL = { cadence: null, heightCm: null };
 const here = { latitude: 35, longitude: 139, accuracy: 5 };
 
 /** A geolocation whose pending requests are answered by hand. */
@@ -9,8 +10,8 @@ function fakeGeolocation() {
   const pending: Array<() => void> = [];
   vi.stubGlobal('navigator', {
     geolocation: {
-      getCurrentPosition: (ok: (p: { coords: typeof here }) => void) => {
-        pending.push(() => ok({ coords: here }));
+      getCurrentPosition: (ok: (p: { coords: typeof here; timestamp: number }) => void) => {
+        pending.push(() => ok({ coords: here, timestamp: 1_000 }));
       },
     },
   });
@@ -54,7 +55,7 @@ describe('lock races', () => {
     const pending = fakeGeolocation();
     const walk = walkRecord();
     walk.lock = { at: 0, hiddenAt: null, hiddenMs: 20 * 60_000, locate: true, fix: { lat: 35, lon: 139, accuracy: 5 } };
-    const checking = checkIn(walk, 20 * 60_000);
+    const checking = checkIn(walk, TYPICAL, 20 * 60_000);
     walk.lock = null;
     await answerAll(pending);
     const outcome = await checking;
@@ -66,7 +67,7 @@ describe('lock races', () => {
     const pending = fakeGeolocation();
     const walk = walkRecord();
     const started = beginLock(walk, true);
-    const checking = checkIn(walk, 20 * 60_000);
+    const checking = checkIn(walk, TYPICAL, 20 * 60_000);
     let settled = false;
     void checking.then(() => (settled = true));
     await Promise.resolve();
@@ -84,7 +85,7 @@ describe('lock races', () => {
     const pending = fakeGeolocation();
     const walk = walkRecord();
     walk.lock = { at: 0, hiddenAt: null, hiddenMs: 20 * 60_000, locate: true, fix: null };
-    const checking = checkIn(walk, 20 * 60_000);
+    const checking = checkIn(walk, TYPICAL, 20 * 60_000);
     await answerAll(pending);
     const outcome = await checking;
     expect(outcome.locationFailed).toBe(true);
@@ -95,7 +96,7 @@ describe('lock races', () => {
     const pending = fakeGeolocation();
     const walk = walkRecord();
     const started = beginLock(walk, true);
-    const checking = checkIn(walk, 20 * 60_000);
+    const checking = checkIn(walk, TYPICAL, 20 * 60_000);
     walk.lock = null;
     pending.shift()?.();
     await started;
@@ -103,5 +104,23 @@ describe('lock races', () => {
     expect(pending).toHaveLength(0);
     const outcome = await checking;
     expect(outcome.stale).toBe(true);
+  });
+});
+
+describe('location readings', () => {
+  it('keep their own times from the first request to the credit', async () => {
+    // Walked for 45 s between the readings, but only 30 s of it before the check-in: 3 m/s by the lock's times, 2 m/s really.
+    const readings = [
+      { coords: here, timestamp: 1_000_000 },
+      { coords: { ...here, latitude: 35.00091 }, timestamp: 1_045_000 },
+    ];
+    vi.stubGlobal('navigator', { geolocation: { getCurrentPosition: (ok: (p: unknown) => void) => ok(readings.shift()) } });
+    vi.stubGlobal('document', { hidden: false });
+    const walk = walkRecord();
+    await beginLock(walk, true, 1_000_000);
+    if (walk.lock) noteVisibility(walk.lock, true, 1_000_000);
+    const { credit } = await checkIn(walk, TYPICAL, 1_030_000);
+    expect(credit).toMatchObject({ verified: true, steps: 50 });
+    expect(walk.pure).toBe(50);
   });
 });

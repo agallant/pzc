@@ -105,6 +105,32 @@ describe.skipIf(!chrome && !process.env.CI)('the built app in a real browser', (
     expect(await page.getByLabel('Larger text').isChecked()).toBe(true);
   }, 30_000);
 
+  it('measures the walking pace from motion events', async () => {
+    await page.context().grantPermissions(['accelerometer', 'gyroscope']);
+    await tap('Settings');
+    await tap('My walk');
+    await page.getByLabel(/Your height/).fill('180');
+    await tap('Save height');
+    await page.getByText('75 cm').waitFor();
+    await tap('Measure my pace');
+    await heading('Walk normally');
+    // Walk at 110 steps a minute with made-up timestamps, a second at a time, from before the permission answer arrives until it is done.
+    await page.evaluate(() => {
+      let i = 0;
+      const timer = setInterval(() => {
+        for (const end = i + 60; i < end; i++) {
+          const t = i / 60;
+          const e = new Event('devicemotion');
+          const y = 9.81 + 3 * Math.max(0, Math.sin((2 * Math.PI * 110 * t) / 60)) ** 2;
+          Object.defineProperties(e, { timeStamp: { value: t * 1000 }, accelerationIncludingGravity: { value: { x: 0, y, z: 1 } } });
+          window.dispatchEvent(e);
+        }
+        if (i > 300 * 60) clearInterval(timer);
+      }, 20);
+    });
+    await page.getByText(/^Done: 1(09|10|11) steps a minute/).waitFor();
+  }, 30_000);
+
   it('opens offline after the first visit', async () => {
     await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
     await page.waitForFunction(() => navigator.serviceWorker.controller !== null);

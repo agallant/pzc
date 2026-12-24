@@ -105,6 +105,31 @@ describe.skipIf(!chrome && !process.env.CI)('the built app in a real browser', (
     expect(await page.getByLabel('Larger text').isChecked()).toBe(true);
   }, 30_000);
 
+  it("opens a friend's challenge link once", async () => {
+    // A bare hash change does not reload the page, as when the app is already open.
+    await page.goto(`${url}#beat=1.4.abc.rain.1234`);
+    await heading('A friend dares you');
+    await page.getByText('1234').waitFor();
+    expect(new URL(page.url()).hash).toBe('');
+    await tap('Beat it');
+    await page.getByText('Rain:').waitFor();
+    // Another link, tapped while playing, waits until the player is back at the menu.
+    await tap('Go!');
+    await page.evaluate(() => {
+      location.hash = '#beat=1.5.abc.none.777';
+    });
+    await page.keyboard.press('Escape');
+    await heading('Paused');
+    await tap('Quit to menu');
+    await heading('A friend dares you');
+    await page.getByText('777').waitFor();
+    await tap('Not now');
+    await heading(/Phone Zombies/);
+    await page.goto(`${url}#beat=nonsense`);
+    await page.reload();
+    await heading(/Phone Zombies/);
+  }, 30_000);
+
   it('measures the walking pace from motion events', async () => {
     await page.context().grantPermissions(['accelerometer', 'gyroscope']);
     await tap('Settings');

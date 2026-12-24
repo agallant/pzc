@@ -1,3 +1,4 @@
+import type { Challenge } from '../game/challenge';
 import { currentStreak, dailyModifier, dayKey } from '../game/daily';
 import { MODIFIERS } from '../game/modifiers';
 import { OUTFITS, isUnlocked } from '../game/outfits';
@@ -27,6 +28,11 @@ export interface ScreenActions {
   giveUp(): void;
   playDaily(): void;
   share(): void;
+  /** False if there is no picture to save, because it is still being drawn or the browser cannot draw it. */
+  savePicture(): boolean;
+  /** Resolves to whether the link really reached the clipboard. */
+  copyLink(): Promise<boolean>;
+  playChallenge(c: Challenge): void;
   setOutfit(id: string): void;
   importBackup(text: string): boolean;
   copyBackup(): void;
@@ -238,6 +244,75 @@ export class Screens {
     );
   }
 
+  /** The share sheet where there is one; otherwise the same picture and link by other means. */
+  private shareButtons(): string {
+    return 'share' in navigator
+      ? '<button class="btn" data-action="share">Share and challenge a friend</button>'
+      : `<div class="row"><button class="btn" data-action="copyLink">Copy challenge link</button>
+         <button class="btn" data-action="picture">Save picture</button></div>`;
+  }
+
+  private shareHandlers(): Record<string, (el: HTMLElement) => void> {
+    return {
+      share: () => this.actions.share(),
+      picture: (el) => {
+        el.textContent = this.actions.savePicture() ? 'Saved' : 'No picture yet';
+      },
+      copyLink: async (el) => {
+        el.textContent = (await this.actions.copyLink()) ? 'Copied' : 'Could not copy';
+      },
+    };
+  }
+
+  /** Opened from a friend's link. */
+  challenge(c: Challenge): void {
+    const twist = c.modifier ? ` &middot; ${MODIFIERS[c.modifier].name}` : '';
+    this.show(
+      `<div class="card">
+        <p class="eyebrow">Commute #${c.level}${twist}</p>
+        <h2>A friend dares you</h2>
+        <p class="lede">They made this commute with</p>
+        <p class="score-big">${c.score}</p>
+        <p class="muted">${c.sameCity ? 'Same streets, same zombies, same train.' : 'The city has changed a little since, so it is not exactly the same commute.'} It does not affect your own run.</p>
+        <button class="btn primary" data-action="go" data-autofocus>Beat it</button>
+        <button class="btn" data-action="quit">Not now</button>
+      </div>`,
+      { go: () => this.actions.playChallenge(c), quit: () => this.actions.quit() },
+    );
+  }
+
+  challengeWon(c: Challenge, r: Result): void {
+    const diff = r.score - c.score;
+    this.show(
+      `<div class="card">
+        <p class="eyebrow">Challenge, Commute #${c.level}</p>
+        <h2>${diff > 0 ? 'You beat them!' : diff === 0 ? 'A dead heat!' : 'You made the train!'}</h2>
+        ${starRow(r.stars)}
+        <p class="score-big">${r.score}</p>
+        <p class="muted">${diff > 0 ? `${diff} more than their ${c.score}` : diff === 0 ? `Exactly their ${c.score}` : `${-diff} short of their ${c.score}`}</p>
+        ${this.shareButtons()}
+        <button class="btn" data-action="again">Play it again</button>
+        <button class="btn primary" data-action="quit" data-autofocus>Menu</button>
+      </div>`,
+      { ...this.shareHandlers(), again: () => this.actions.playChallenge(c), quit: () => this.actions.quit() },
+      false,
+    );
+  }
+
+  challengeLost(c: Challenge, score: number, progress: number): void {
+    this.show(
+      `<div class="card">
+        <p class="eyebrow">Challenge, Commute #${c.level}</p>
+        <h2>Phone-zombified!</h2>
+        <p class="lede">You covered ${progress}% of the way (${score} points). The score to beat is still ${c.score}.</p>
+        <button class="btn primary" data-action="again" data-autofocus>Try again</button>
+        <button class="btn" data-action="quit">Menu</button>
+      </div>`,
+      { again: () => this.actions.playChallenge(c), quit: () => this.actions.quit() },
+      false,
+    );
+  }
+
   won(level: Level, r: Result, newBest: boolean): void {
     this.show(
       `<div class="card">
@@ -247,10 +322,10 @@ export class Screens {
         <p class="score-big">${r.score}${newBest ? ' <span class="badge">New best</span>' : ''}</p>
         <p class="muted">Time bonus ${r.timeBonus} &middot; Hearts bonus ${r.heartBonus}</p>
         <button class="btn primary" data-action="next" data-autofocus>Next commute</button>
-        ${'share' in navigator ? '<button class="btn" data-action="share">Share</button>' : ''}
+        ${this.shareButtons()}
         <button class="btn" data-action="quit">Menu</button>
       </div>`,
-      { next: () => this.actions.next(), share: () => this.actions.share(), quit: () => this.actions.quit() },
+      { next: () => this.actions.next(), ...this.shareHandlers(), quit: () => this.actions.quit() },
       false,
     );
   }
@@ -630,11 +705,11 @@ export class Screens {
         ${starRow(r.stars)}
         <p class="score-big">${r.score}</p>
         <p class="muted">Today&rsquo;s best ${best} &middot; Streak <b>${streak}</b> day${streak === 1 ? '' : 's'}</p>
-        ${'share' in navigator ? '<button class="btn" data-action="share">Share</button>' : ''}
+        ${this.shareButtons()}
         <button class="btn" data-action="again">Beat your score</button>
         <button class="btn primary" data-action="quit" data-autofocus>Menu</button>
       </div>`,
-      { share: () => this.actions.share(), again: () => this.actions.playDaily(), quit: () => this.actions.quit() },
+      { ...this.shareHandlers(), again: () => this.actions.playDaily(), quit: () => this.actions.quit() },
       false,
     );
     void level;

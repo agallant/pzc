@@ -64,8 +64,11 @@ two modes and let the player pick:
   on the Stats screen, recorded when a run is given up and banked.
 - Done: daily twists (`src/game/modifiers.ts`). Three days in four the daily commute has one: rain (slippery
   streets), rush hour (more people) or an escalator strike (no escalators, but the lift works).
-- Still to do: even more city looks (there are six: Tokyo, Seoul, China, Germany, Sweden, the
-  Netherlands, each with its own colours and local-language signs), a share image.
+- Done: a result picture and a challenge link (`src/game/challenge.ts`). The link holds the exact commute and
+  the score to beat in the URL fragment, so nothing reaches a server. Challenges never touch the run or the
+  streak. Bump `LEVEL_VERSION` when a seed stops giving the same commute.
+- Six city looks so far: Tokyo, Seoul, China, Germany, Sweden and the Netherlands, each with its own colours and
+  local-language signs. More can follow.
 
 ### M5: Polish and balance (second part started)
 - Done: a left-handed layout (run button on the left), a larger-controls mode, a larger-text setting, signals that carry a
@@ -78,7 +81,7 @@ two modes and let the player pick:
   so the curve does slope, with noise from only 16 seeds a level. The bot reads exact zombie and
   signal state and has not been compared with a person, so these rates say nothing yet about how
   often people win. Real playtesting is needed to decide how steep the curve should be.
-- Still to do: performance profiling on a real low-end Android phone, a localisation scaffold, a share image.
+- Still to do: performance profiling on a real low-end Android phone, a localisation scaffold.
   Lighthouse, run locally on the production build with mobile emulation: performance 92, accessibility 100,
   best practices 100, SEO 91, 34 KiB transferred. The weakest number is total blocking time (about 360 ms
   under CPU throttling); the one SEO miss is `robots.txt`, which only the local preview answers with the app

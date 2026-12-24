@@ -36,13 +36,16 @@ After the first visit the game works offline.
 ```sh
 npm ci
 npm run dev        # dev server with hot reload
-npm test           # unit tests (simulation and level generator)
+npm test           # unit tests, plus a smoke test of the built app in headless Chrome
 npm run typecheck  # tsc --noEmit
 npm run build      # static site in dist/
 npm run preview    # serve the production build
 ```
 
 Node 24 (see `.nvmrc`). Set `BASE_PATH=/pzc/` when building to mimic the GitHub Pages path.
+
+The smoke test uses an installed Chrome or Chromium (set `CHROME_PATH` if it is somewhere unusual). Without
+one it is skipped locally, and fails in CI.
 
 `npm test` includes a steering bot that plays generated levels to keep the difficulty curve sloping;
 the slow full measurement is opt-in: `PZC_BALANCE=1 npx vitest run tests/balance.test.ts --silent=false`.

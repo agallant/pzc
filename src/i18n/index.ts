@@ -24,8 +24,13 @@ const ACCENTS: Record<string, string> = { a: 'á', e: 'ë', i: 'ï', o: 'ö', u:
 
 /** Accents letters and pads by about a third, leaving placeholders, tags and entities alone. */
 export function pseudo(text: string): string {
-  const body = text.replace(/(\{\w+\}|<[^>]+>|&[#\w]+;)|([A-Za-z])/g, (whole, skip: string | undefined) => (skip ? whole : (ACCENTS[whole] ?? whole)));
-  const extra = '~'.repeat(Math.ceil(text.replace(/<[^>]+>/g, '').length / 3));
+  let letters = 0;
+  const body = text.replace(/(\{\w+\}|<[^>]+>|&[#\w]+;)|([A-Za-z])/g, (whole, skip: string | undefined) => {
+    if (skip) return whole;
+    letters++;
+    return ACCENTS[whole] ?? whole;
+  });
+  const extra = '~'.repeat(Math.ceil(letters * 0.4));
   // In short pieces, because longer text means more words as well as longer ones.
   return `\u27e6${body}${extra.replace(/(.{4})(?=.)/g, '$1 ')}\u27e7`;
 }

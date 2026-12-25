@@ -24,6 +24,8 @@ describe('translations', () => {
     expect(p).toContain('<b>{score}</b>');
     expect(p).toContain('&middot;');
     expect(p).not.toContain('done');
+    // Padded for its letters only, not for its markup.
+    expect(pseudo('<b class="long-name">Go</b>')).toMatch(/^\u27e6<b class="long-name">Gö<\/b>~\u27e7$/);
   });
 
   it('pick a language that exists', () => {

@@ -96,11 +96,16 @@ function freeSpot(ctx: Ctx, area: Rect, avoid: Rect[] = []): { x: number; y: num
   return null;
 }
 
+/** A head count, scaled up on a busy day. */
+function crowded(ctx: Ctx, count: number): number {
+  return Math.round(count * (ctx.modifier?.crowd ?? 1));
+}
+
 function spawnWanderers(ctx: Ctx, area: Rect, count: number, avoid: Rect[] = []): void {
   const { rng, diff } = ctx;
   const stopperP = Math.min(0.35, 0.16 + 0.02 * diff);
   const speedBoost = Math.min(0.5, diff * 0.03);
-  const target = Math.round(count * (ctx.modifier?.crowd ?? 1));
+  const target = crowded(ctx, count);
   let placed = 0;
   while (placed < target) {
     const spot = freeSpot(ctx, area, avoid);
@@ -189,7 +194,7 @@ function buildCrossing(ctx: Ctx, yTop: number, yBot: number): void {
   ctx.decor.push({ kind: 'signal', x: 2.4, y: road.y - 0.9, w: 0.7, h: 0.7, index });
   ctx.decor.push({ kind: 'signal', x: 10.9, y: road.y + road.h + 0.2, w: 0.7, h: 0.7, index });
 
-  const waiters = Math.min(8, 3 + Math.floor(diff / 2));
+  const waiters = crowded(ctx, Math.min(8, 3 + Math.floor(diff / 2)));
   const crowd = (curbRect: Rect, dir: 1 | -1): void => {
     for (let i = 0; i < waiters; i++) {
       const near = dir === 1 ? road.y - 2.4 : road.y + road.h + 0.4;
@@ -265,7 +270,7 @@ function buildConcourse(ctx: Ctx, yTop: number, yBot: number): void {
     avoid.push({ x: 0, y: ly - 1.5, w: WORLD_W, h: 3 });
     if (i >= lanes) return;
     const dir = (i + (diff % 2)) % 2 === 0 ? 1 : -1;
-    const count = 3 + Math.min(3, Math.floor(diff / 3));
+    const count = crowded(ctx, 3 + Math.min(3, Math.floor(diff / 3)));
     const lane: Rect = { x: -2, y: ly - 0.7, w: WORLD_W + 4, h: 1.4 };
     const spacing = lane.w / count;
     for (let k = 0; k < count; k++) {
@@ -318,7 +323,7 @@ function buildPlatform(ctx: Ctx, yTop: number, yBot: number): Rect {
   // Queues stand in front of the other doors, heads down; the player's own door stays clearer.
   const queueAvoid: Rect[] = [];
   for (let i = 0; i < doors; i++) {
-    const n = i === goalDoor ? rng.int(0, 1) : Math.min(5, rng.int(2, 3) + Math.floor(diff / 5));
+    const n = i === goalDoor ? rng.int(0, 1) : crowded(ctx, Math.min(5, rng.int(2, 3) + Math.floor(diff / 5)));
     for (let k = 0; k < n; k++) {
       const side = i === goalDoor ? (rng.chance(0.5) ? -0.8 : 0.8) : rng.range(-0.3, 0.3);
       addZombie(ctx, {
@@ -331,7 +336,7 @@ function buildPlatform(ctx: Ctx, yTop: number, yBot: number): Rect {
         lane: { x: 0, y: yTop, w: WORLD_W, h: len },
       });
     }
-    queueAvoid.push({ x: doorX(i) - 1.2, y: yTop + TRAIN_H, w: 2.4, h: 6.5 });
+    queueAvoid.push({ x: doorX(i) - 1.2, y: yTop + TRAIN_H, w: 2.4, h: Math.max(6.5, 1.3 + n * 1.15) });
   }
   spawnWanderers(
     ctx,
@@ -460,7 +465,8 @@ function buildTransit(ctx: Ctx, yTop: number, yBot: number): void {
   spawnWanderers(ctx, { x: stairs.x + 0.5, y: hallTop + 1.5, w: stairs.w - 1.0, h: hallLen - 3 }, Math.round(hallLen * (0.09 + 0.006 * diff)));
   if (escWorking) {
     const blockerP = Math.min(0.35, 0.08 + 0.02 * diff);
-    for (let y = esc.y + 0.8; y < esc.y + esc.h - 0.4; y += 2.4) {
+    const gap = 2.4 / (ctx.modifier?.crowd ?? 1);
+    for (let y = esc.y + 0.8; y < esc.y + esc.h - 0.4; y += gap) {
       if (rng.chance(0.25)) continue;
       const blocker = rng.chance(blockerP);
       addZombie(ctx, {

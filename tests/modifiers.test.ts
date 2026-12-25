@@ -37,13 +37,25 @@ describe('daily twists', () => {
     }
   });
 
-  it('rush hour brings more people', () => {
-    const people = (id: ModifierId | null): number => {
-      let n = 0;
-      for (let seed = 1; seed <= 20; seed++) n += generateLevel(6, seed, id).zombies.length;
+  it('rush hour brings about a quarter more of every kind of crowd', () => {
+    const count = (id: ModifierId | null): Record<string, number> => {
+      const n: Record<string, number> = {};
+      for (let seed = 1; seed <= 270; seed++) {
+        for (const z of generateLevel(4 + (seed % 9), seed, id).zombies) {
+          const group = z.kind === 'shuffler' || z.kind === 'stopper' ? 'walking' : z.kind;
+          n[group] = (n[group] ?? 0) + 1;
+        }
+      }
       return n;
     };
-    expect(people('rush')).toBeGreaterThan(people(null) * 1.08);
+    const usual = count(null);
+    const rush = count('rush');
+    expect(Object.keys(usual).sort()).toEqual(['queue', 'rider', 'streamer', 'waiter', 'walking']);
+    for (const kind of Object.keys(usual)) {
+      const ratio = (rush[kind] ?? 0) / (usual[kind] as number);
+      expect(ratio, kind).toBeGreaterThan(1.12);
+      expect(ratio, kind).toBeLessThan(1.4);
+    }
   });
 
   it('rain makes the street slippery but not the station', () => {

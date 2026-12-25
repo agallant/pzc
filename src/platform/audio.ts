@@ -1,4 +1,6 @@
-type SfxName = 'hit' | 'coin' | 'coffee' | 'nearMiss' | 'ping' | 'honk' | 'win' | 'dead' | 'trainLeft' | 'tap' | 'lift' | 'wrong' | 'groan' | 'announce';
+import type { CueName } from '../game/cues';
+
+type SfxName = CueName | 'hit' | 'coin' | 'coffee' | 'nearMiss' | 'ping' | 'honk' | 'win' | 'dead' | 'trainLeft' | 'tap' | 'lift' | 'wrong' | 'groan' | 'announce';
 
 interface Tone {
   type: OscillatorType;
@@ -55,6 +57,18 @@ const SFX: Record<SfxName, Tone[]> = {
     { type: 'sine', from: 523, at: 0.35, dur: 0.45, gain: 0.3 },
     { type: 'sine', from: 784, at: 0.7, dur: 0.6, gain: 0.3 },
   ],
+  // Cues. Left is low and falling, right is high and rising, so they read on a phone's single speaker too.
+  cueWalk: [{ type: 'square', from: 1200, dur: 0.03, gain: 0.12 }],
+  cueWait: [{ type: 'square', from: 500, dur: 0.05, gain: 0.12 }],
+  cueLeft: [
+    { type: 'triangle', from: 494, dur: 0.12, gain: 0.25 },
+    { type: 'triangle', from: 330, at: 0.14, dur: 0.2, gain: 0.25 },
+  ],
+  cueRight: [
+    { type: 'triangle', from: 659, dur: 0.12, gain: 0.25 },
+    { type: 'triangle', from: 988, at: 0.14, dur: 0.2, gain: 0.25 },
+  ],
+  cueDoor: [{ type: 'sine', from: 1047, dur: 0.07, gain: 0.22 }],
   tap: [{ type: 'square', from: 520, dur: 0.04, gain: 0.1 }],
   // A low, slightly out-of-tune wobble: a zombie that has just noticed its battery is at 3%.
   groan: [

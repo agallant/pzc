@@ -66,13 +66,25 @@ function starRow(n: number): string {
   return `<span class="stars" role="img" aria-label="${n} of 3 stars">${[1, 2, 3].map((i) => `<span class="star${i <= n ? ' on' : ''}" aria-hidden="true">★</span>`).join('')}</span>`;
 }
 
+const TOGGLES: readonly (readonly [keyof Settings, string])[] = [
+  ['sound', 'Sound effects'],
+  ['music', 'Music'],
+  ['haptics', 'Vibration'],
+  ['leftHanded', 'Left-handed layout'],
+  ['oneHanded', 'One-handed: double-tap and hold to run'],
+  ['bigControls', 'Larger controls'],
+  ['largeText', 'Larger text'],
+  ['colorSafe', 'Colour-blind-safe colours'],
+  ['audioCues', 'Sound cues for signs, crossings and doors'],
+];
+
 function passButton(passes: number): string {
   return passes > 0 ? `<button class="btn" data-action="pass">Use a free continue (${passes} left, earned by walking)</button>` : '';
 }
 
 const TIPS = [
-  'Drag anywhere to walk. Hold RUN to hurry, but it tires you out.',
-  'Wait for the green walking signal. Cars do not care about your schedule.',
+  'Drag anywhere to walk. Hold RUN to hurry (double-tap and hold in one-handed mode), but it tires you out.',
+  'Wait for the signal to say walk. Cars do not care about your schedule.',
   'Phones light up before their owners stop dead. Watch for the red "!".',
   'Streams of commuters cross the station hall. Time your gap.',
   'Brush past a zombie without touching to score an "Excuse me!" combo.',
@@ -222,12 +234,7 @@ export class Screens {
       `<div class="card wide">
         <h2>Settings</h2>
         <div class="toggles">
-          <label class="toggle"><input type="checkbox" data-setting="sound" ${s.sound ? 'checked' : ''} /> <span>Sound effects</span></label>
-          <label class="toggle"><input type="checkbox" data-setting="haptics" ${s.haptics ? 'checked' : ''} /> <span>Vibration</span></label>
-          <label class="toggle"><input type="checkbox" data-setting="leftHanded" ${s.leftHanded ? 'checked' : ''} /> <span>Run button on the left</span></label>
-          <label class="toggle"><input type="checkbox" data-setting="bigControls" ${s.bigControls ? 'checked' : ''} /> <span>Larger controls</span></label>
-          <label class="toggle"><input type="checkbox" data-setting="largeText" ${s.largeText ? 'checked' : ''} /> <span>Larger text</span></label>
-          <label class="toggle"><input type="checkbox" data-setting="music" ${s.music ? 'checked' : ''} /> <span>Music</span></label>
+          ${TOGGLES.map(([key, label]) => `<label class="toggle"><input type="checkbox" data-setting="${key}" ${s[key] ? 'checked' : ''} /> <span>${label}</span></label>`).join('')}
         </div>
         <div class="actions">
           <button class="btn" data-action="outfit">Outfit</button>

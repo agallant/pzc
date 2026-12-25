@@ -25,7 +25,7 @@ const NAME_A = [
 const NAME_B = ['Central', 'Gate', 'Plaza', 'Junction', 'Yard', 'Cross', 'Market', 'Park', 'Terminal', 'Hills'];
 
 export const BELT_SPEED = 1.5;
-const PLATFORM_COLORS = ['#e8506a', '#2d7be0', '#2fb36b', '#e0a82d'];
+export const PLATFORM_COLORS = ['#e8506a', '#2d7be0', '#2fb36b', '#e0a82d'];
 
 interface Words {
   platform: string;

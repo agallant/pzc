@@ -25,6 +25,22 @@ describe('messages during play', () => {
     expect(toast.text).toBe('coffee');
   });
 
+  it('count each showing, so a repeat of the same words is read out again', () => {
+    const toast = new Toast();
+    toast.say('out of breath', 1);
+    toast.tick(0.5);
+    expect(toast.shown).toBe(1);
+    toast.tick(0.6);
+    expect(toast.shown).toBe(1);
+    toast.say('out of breath', 1);
+    expect(toast.shown).toBe(2);
+    toast.say('warning', 1, true);
+    toast.say('out of breath', 1);
+    expect(toast.shown).toBe(3);
+    toast.tick(1.1);
+    expect(toast.shown).toBe(4);
+  });
+
   it('forget everything when a new commute starts', () => {
     const toast = new Toast();
     toast.say('warning', 2.8, true);

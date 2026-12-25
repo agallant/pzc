@@ -18,6 +18,12 @@ export interface Settings {
   largeText: boolean;
   /** Background music that gets tenser as a commute goes wrong. On by default; the sound switch still silences it, and it can be turned off on its own. */
   music: boolean;
+  /** Blue and orange in place of green and red, and platform colours that stay apart for colour-blind players. */
+  colorSafe: boolean;
+  /** Everything with one thumb: double-tap and hold to run, pause within reach. */
+  oneHanded: boolean;
+  /** Sounds for signs, crossings and the right train door. */
+  audioCues: boolean;
 }
 
 /** A "lock the phone and walk" segment that is waiting for its check-in. */
@@ -108,7 +114,7 @@ function fresh(): Save {
     log: [],
     stars: {},
     walk: null,
-    settings: { sound: true, haptics: true, leftHanded: false, bigControls: false, largeText: false, music: true },
+    settings: { sound: true, haptics: true, leftHanded: false, bigControls: false, largeText: false, music: true, colorSafe: false, oneHanded: false, audioCues: false },
     gait: { cadence: null, heightCm: null },
     week: freshWeek(),
   };
@@ -246,6 +252,9 @@ function sane(raw: unknown): Save {
       bigControls: r.settings?.bigControls === true,
       largeText: r.settings?.largeText === true,
       music: r.settings?.music !== false,
+      colorSafe: r.settings?.colorSafe === true,
+      oneHanded: r.settings?.oneHanded === true,
+      audioCues: r.settings?.audioCues === true,
     },
     gait: { cadence: cleanCadence(r.gait?.cadence), heightCm: cleanHeight(r.gait?.heightCm) },
     week: {

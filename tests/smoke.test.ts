@@ -211,8 +211,22 @@ describe.skipIf(!chrome && !process.env.CI)('the built app in a real browser', (
     await heading('Lock it and go');
     await tap('Check in');
     await heading('No steps this time');
+    // A weekly walk leaves the run alone.
+    const after = await page.evaluate(() => JSON.parse(localStorage.getItem('pzc:save:v1') ?? '{}'));
+    expect(after.run).toMatchObject({ level: 3, score: 900, continues: 2 });
     await tap('Menu');
     await heading(/Phone Zombies/);
+    // A walk that runs past a Monday: last week's steps must not show as this week's.
+    await page.evaluate(() => {
+      const save = JSON.parse(localStorage.getItem('pzc:save:v1') ?? '{}');
+      const lock = { at: Date.now(), hiddenAt: null, hiddenMs: 0, locate: false, fix: null };
+      const walk = { stroll: true, required: 100, pure: 0, zombie: 0, level: 1, seed: 1, score: 0, lock };
+      localStorage.setItem('pzc:save:v1', JSON.stringify({ ...save, walk, week: { monday: '2020-01-06', steps: 1900, rewarded: false, passes: 1 } }));
+    });
+    await page.reload();
+    await tap('Check in');
+    await heading('No steps this time');
+    await page.getByText('0/2000 steps this week · free continues in hand: 1', { exact: true }).waitFor();
   }, 30_000);
 
   it('measures the walking pace from motion events', async () => {

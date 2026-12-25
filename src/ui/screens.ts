@@ -491,7 +491,7 @@ export class Screens {
         <h2>${done && !walk.stroll ? 'You walked it off!' : c.steps > 0 ? 'Nice walk' : 'No steps this time'}</h2>
         <p class="lede">${line}</p>
         ${o.locationFailed ? '<p class="muted">We could not get a location fix, so this counted as an honour-system walk.</p>' : ''}
-        <p class="muted">${walk.stroll ? `${save.week.steps}/${WEEKLY_GOAL} steps this week${save.week.passes > 0 ? ` &middot; free continues in hand: ${save.week.passes}` : ''}` : `${walk.pure}/${walk.required} pure steps`}</p>
+        <p class="muted">${walk.stroll ? `${currentWeek(save.week).steps}/${WEEKLY_GOAL} steps this week${save.week.passes > 0 ? ` &middot; free continues in hand: ${save.week.passes}` : ''}` : `${walk.pure}/${walk.required} pure steps`}</p>
         ${
           walk.stroll
             ? '<button class="btn primary" data-action="quit" data-autofocus>Menu</button><button class="btn" data-action="again">Keep walking</button>'

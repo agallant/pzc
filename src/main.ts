@@ -222,10 +222,13 @@ const screens = new Screens(
 /** Real steps count towards the caps, and towards this week's goal. */
 function creditSteps(steps: number): void {
   if (steps <= 0) return;
-  const passes = save.week.passes;
+  const { rewarded } = currentWeek(save.week);
   save.stats.steps += steps;
   save.week = addWeekSteps(save.week, steps);
-  if (save.week.passes > passes) sfx.play('win');
+  if (save.week.rewarded && !rewarded) {
+    sfx.play('win');
+    vibrate([120, 60, 120]);
+  }
 }
 
 function beginStroll(): void {
@@ -584,7 +587,7 @@ function walkLive(): void {
   live = session;
   mode = 'walk';
   screens.hide();
-  walkScreen.show(() => stopLive(), finishWalk, walk.stroll ? 'Back to the menu' : 'Back to the commute');
+  walkScreen.show(stopLive, finishWalk);
   walkScreen.update({ phase: 'starting', pure: walk.pure, zombie: walk.zombie, required: walk.required, awake: true });
   void session.start().then((permission) => {
     if (live !== session || permission === 'granted') return;

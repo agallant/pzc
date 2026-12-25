@@ -28,6 +28,7 @@ export interface LiveView {
  * "Pocket mode": count steps live from the accelerometer while the screen stays on (and black).
  * A step is pure only if the phone is not held up in the zombie posture and has not been touched
  * lately. If the screen goes off anyway, the time away is credited like a check-in.
+ * A walk for a continue ends when it is paid off. A stroll has nothing to pay off, so it counts until the player stops.
  */
 export class LiveWalk {
   private detector = new StepDetector();
@@ -135,16 +136,25 @@ export class LiveWalk {
     } else {
       while (this.pending[0] && t - (this.pending[0] as { t: number }).t >= HOLD_SECONDS) {
         const p = this.pending.shift() as { t: number; n: number };
-        this.walk.pure = Math.min(this.walk.required, this.walk.pure + p.n);
+        this.bank(p.n);
       }
     }
     if (r.steps > 0 || wasWalking !== this.walking || this.walk.pure !== before) this.emit();
     if (this.walk.pure !== before) this.advance(before);
   };
 
+  private bank(steps: number): void {
+    const pure = this.walk.pure + steps;
+    this.walk.pure = this.walk.stroll ? pure : Math.min(this.walk.required, pure);
+  }
+
   private advance(before: number): void {
     this.onProgress(this.walk.pure);
-    if (this.walk.pure >= this.walk.required && !this.done) {
+    const reached = before < this.walk.required && this.walk.pure >= this.walk.required;
+    if (this.walk.stroll && reached) {
+      this.note = `${this.note ? `${this.note} ` : ''}Target reached! Keep walking as long as you like.`;
+      this.emit();
+    } else if (!this.walk.stroll && this.walk.pure >= this.walk.required && !this.done) {
       this.done = true;
       this.stop();
       this.emit();
@@ -166,7 +176,7 @@ export class LiveWalk {
     this.hiddenAt = null;
     if (credit.steps > 0) {
       const before = this.walk.pure;
-      this.walk.pure = Math.min(this.walk.required, this.walk.pure + credit.steps);
+      this.bank(credit.steps);
       this.note = `Counted ${this.walk.pure - before} steps for the time the screen was off.`;
       this.advance(before);
     }

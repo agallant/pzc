@@ -187,6 +187,15 @@ function visible(r: Rect, x0: number, y0: number, x1: number, y1: number): boole
   return r.x < x1 && r.x + r.w > x0 && r.y < y1 && r.y + r.h > y0;
 }
 
+/** Room for a label's outline and the screen shake, in metres. */
+const LABEL_MARGIN = 0.25;
+
+/** Where to centre a floating label so that all of it shows, however close to the side it starts. */
+export function labelX(x: number, width: number, left: number, right: number): number {
+  const half = Math.min(width, right - left) / 2;
+  return clamp(x, left + half, right - half);
+}
+
 export function drawGame(
   ctx: CanvasRenderingContext2D,
   game: Game,
@@ -258,15 +267,19 @@ export function drawGame(
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
+  const left = cam.x - w / 2 / scale + LABEL_MARGIN;
+  const right = cam.x + w / 2 / scale - LABEL_MARGIN;
   for (const t of fx.texts) {
     const k = t.age / t.life;
     ctx.globalAlpha = 1 - k * k;
     ctx.font = '800 0.62px system-ui, sans-serif';
     ctx.lineWidth = 0.12;
     ctx.strokeStyle = '#10202a';
-    ctx.strokeText(t.text, t.x, t.y - (still ? 0.6 : k * 1.2));
+    const x = labelX(t.x, ctx.measureText(t.text).width, left, right);
+    const y = t.y - (still ? 0.6 : k * 1.2);
+    ctx.strokeText(t.text, x, y, right - left);
     ctx.fillStyle = t.color;
-    ctx.fillText(t.text, t.x, t.y - (still ? 0.6 : k * 1.2));
+    ctx.fillText(t.text, x, y, right - left);
   }
   ctx.globalAlpha = 1;
   ctx.restore();

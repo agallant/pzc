@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { generateLevel } from '../src/game/level';
-import { Fx } from '../src/game/render';
-import type { GameEvent } from '../src/game/sim';
+import { computeViewport, drawGame, Fx, labelX } from '../src/game/render';
+import { createGame, type GameEvent } from '../src/game/sim';
 import { addCatalog, setLanguage } from '../src/i18n';
 import { Screens, type ScreenActions } from '../src/ui/screens';
 
@@ -45,11 +45,15 @@ describe('in the pseudo-language', () => {
 
   it('so are giving up and saving the picture', () => {
     screens.lost(level, 50, 40, walk, run, 0);
-    root.querySelector<HTMLElement>('[data-action="giveUp"]')?.click();
+    const giveUp = root.querySelector<HTMLElement>('[data-action="giveUp"]');
+    expect(giveUp).not.toBeNull();
+    giveUp?.click();
     expect(root.querySelector('[data-action="yes"]')).not.toBeNull();
     expect(left()).not.toMatch(/[a-z]/i);
     screens.won(level, result, false);
-    root.querySelector<HTMLElement>('[data-action="picture"]')?.click();
+    const picture = root.querySelector<HTMLElement>('[data-action="picture"]');
+    expect(picture).not.toBeNull();
+    picture?.click();
     expect(left()).not.toMatch(/[a-z]/i);
   });
 
@@ -77,4 +81,38 @@ it('a translation with quotes in it does not break the labels', () => {
   screens.briefing(level);
   expect(root.querySelector('.arrow')?.getAttribute('aria-label')).toBe('"to"');
   setLanguage('en');
+});
+
+it('floating labels stay on the screen, however long they are and wherever they start', () => {
+  expect(labelX(5, 2, 0, 10)).toBe(5);
+  expect(labelX(0.1, 2, 0, 10)).toBe(1);
+  expect(labelX(12, 2, 0, 10)).toBe(9);
+  expect(labelX(1, 30, 0, 10)).toBe(5);
+
+  // And as drawn: a 360px-wide phone, with the label starting at the very edge of the street.
+  const drawn: { text: string; x: number; max: number | undefined }[] = [];
+  const ctx = new Proxy({} as Record<string, unknown>, {
+    get: (target, key: string) =>
+      key in target
+        ? target[key]
+        : key === 'measureText'
+          ? (text: string) => ({ width: text.length * 0.4 })
+          : key === 'fillText'
+            ? (text: string, x: number, _y: number, max?: number) => drawn.push({ text, x, max })
+            : () => ({ addColorStop: () => {} }),
+  }) as unknown as CanvasRenderingContext2D;
+  const vp = computeViewport(360, 640, 1);
+  const fx = new Fx();
+  const cam = { x: vp.w / vp.scale / 2, y: level.height / 2 };
+  for (const text of ['Excuse me!', 'A much longer way of saying excuse me']) {
+    drawn.length = 0;
+    fx.texts = [];
+    fx.text(0, cam.y, text, '#fff');
+    drawGame(ctx, createGame(level), cam, vp, 1, fx, null, 0);
+    const label = drawn.find((d) => d.text === text);
+    expect(label).toBeDefined();
+    const half = Math.min(text.length * 0.4, label?.max ?? Infinity) / 2;
+    expect((label?.x ?? 0) - half).toBeGreaterThanOrEqual(0);
+    expect((label?.x ?? 0) + half).toBeLessThanOrEqual(vp.w / vp.scale);
+  }
 });

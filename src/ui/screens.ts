@@ -85,6 +85,9 @@ export class Screens {
   private onClick: (action: string, el: HTMLElement) => void = () => {};
   /** Counts screens shown, so a slow async handler can tell the player has moved on. */
   private shown = 0;
+  /** The value of `shown` for the last time the menu was drawn. */
+  private menuShown = 0;
+  private updateWaiting = false;
 
   constructor(private readonly root: HTMLElement, private readonly actions: ScreenActions, private build: string) {
     root.addEventListener('click', (e) => {
@@ -115,6 +118,12 @@ export class Screens {
     this.root.classList.toggle('dim', dim);
     this.onClick = (action, el) => handlers[action]?.(el);
     this.root.querySelector<HTMLElement>('[data-autofocus]')?.focus({ preventScroll: true });
+  }
+
+  /** A new version is ready: say so on the menu, now if it is showing and otherwise when the player gets back to it. */
+  offerUpdate(save: Save): void {
+    this.updateWaiting = true;
+    if (this.visible && this.menuShown === this.shown) this.menu(save, true);
   }
 
   menu(save: Save, updateReady: boolean): void {
@@ -148,7 +157,7 @@ export class Screens {
           <button class="btn" data-action="settings">Settings</button>
         </div>
         ${runLine}${stats}
-        ${updateReady ? '<button class="btn banner" data-action="reload">New version ready. Tap to reload</button>' : ''}
+        ${updateReady || this.updateWaiting ? '<button class="btn banner" data-action="reload">New version ready. Tap to reload</button>' : ''}
       </div>`,
       {
         play: () => this.actions.play(),
@@ -160,6 +169,7 @@ export class Screens {
         reload: () => this.actions.reload(),
       },
     );
+    this.menuShown = this.shown;
   }
 
   private how(save: Save, updateReady: boolean): void {

@@ -700,7 +700,7 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
     // A new version took over. Never reload mid-run; offer it on the menu instead.
     if (!hadController) return;
     updateReady = true;
-    if (mode === 'menu') screens.menu(save, updateReady);
+    screens.offerUpdate(save);
   });
   addEventListener('load', () => {
     navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, { scope: import.meta.env.BASE_URL }).catch(() => {});

@@ -1,4 +1,5 @@
 import './style.css';
+import { challengeHash, parseChallenge, type Challenge } from './game/challenge';
 import { dailyLevelNumber, dailyModifier, dailySeed, dayKey, recordDaily } from './game/daily';
 import { nearestWithin } from './game/groan';
 import { recordRun } from './game/leaderboard';
@@ -9,12 +10,13 @@ import { isUnlocked, outfitById } from './game/outfits';
 import { recordAttempt, type Outcome } from './game/playlog';
 import { computeViewport, drawGame, Fx, updateCamera, type Camera, type Viewport } from './game/render';
 import { randomSeed } from './game/rng';
-import { createGame, MAX_HP, scoreResult, step, STEP, type Game, type GameEvent } from './game/sim';
+import { createGame, MAX_HP, scoreResult, step, STEP, type Game, type GameEvent, type Result } from './game/sim';
 import { Sfx } from './platform/audio';
 import { Controls } from './platform/input';
-import { exportSave, importSave, loadSave, resetSave, writeSave, type Save } from './platform/storage';
+import { exportSave, importSave, loadSave, resetSave, writeSave, type Save, type WalkRecord } from './platform/storage';
 import { Hud } from './ui/hud';
 import { Screens } from './ui/screens';
+import { shareCard } from './ui/shareCard';
 import { WalkScreen } from './ui/walkScreen';
 import { Calibration } from './walk/calibrate';
 import { stepsRequired } from './walk/credit';
@@ -63,6 +65,8 @@ let snapCamera = true;
 let updateReady = false;
 let endTimer = 0;
 let dailyKey: string | null = null;
+/** The friend's commute being played, if any. It never touches the run or the daily streak. */
+let challenge: Challenge | null = null;
 /** What has bumped the player on this commute, for the playtest report. */
 let bumpedBy = { zombie: 0, car: 0, train: 0 };
 
@@ -116,6 +120,7 @@ const screens = new Screens(
       save.walk.lock = null;
       writeSave(save);
       screens.continueScreen(save.walk, save.run);
+      openChallengeLink();
     },
     finishWalk,
     giveUp,
@@ -124,7 +129,13 @@ const screens = new Screens(
       dailyKey = key;
       startCommute(dailyLevelNumber(key), dailySeed(key), dailyModifier(key));
     },
+    playChallenge: (c) => startCommute(c.level, c.seed, c.modifier, c),
     share: () => void shareResult(),
+    savePicture: () => {
+      if (sharePicture) downloadFile(sharePicture);
+      return sharePicture !== null;
+    },
+    copyLink: () => copyText(`${shareText} ${shareLink}`),
     setOutfit: (id) => {
       const o = outfitById(id);
       if (!isUnlocked(o, save.stats.steps)) return;
@@ -146,14 +157,7 @@ const screens = new Screens(
     copyBackup: () => void navigator.clipboard?.writeText(exportSave(save)).catch(() => {}),
     downloadBackup: () => downloadFile(backupFile()),
     shareBackup: () => void shareFile(backupFile(), 'Phone Zombies Commute backup'),
-    copyReport: async (text) => {
-      try {
-        await navigator.clipboard.writeText(text);
-        return true;
-      } catch {
-        return false;
-      }
-    },
+    copyReport: copyText,
     downloadReport: (text) => downloadFile(reportFile(text)),
     shareReport: (text) => void shareFile(reportFile(text), 'Phone Zombies Commute playtest'),
     measurePace: (onSteps, onEnd) => {
@@ -204,15 +208,18 @@ function toMenu(): void {
   if (save.walk && lock) {
     noteVisibility(lock, document.hidden);
     writeSave(save);
-    screens.lockWaiting(save.walk);
+    showLock(save.walk);
     return;
   }
   screens.menu(save, updateReady);
+  // A friend's link tapped in the middle of a commute has been waiting in the address until now.
+  openChallengeLink();
 }
 
-function startCommute(number: number, seed: number = randomSeed(), modifier: ModifierId | null = null): void {
+function startCommute(number: number, seed: number = randomSeed(), modifier: ModifierId | null = null, against: Challenge | null = null): void {
   sfx.unlock();
-  if (dailyKey !== dayKey() || seed !== dailySeed(dailyKey)) dailyKey = null;
+  challenge = against;
+  if (against || dailyKey !== dayKey() || seed !== dailySeed(dailyKey)) dailyKey = null;
   level = generateLevel(number, seed, modifier);
   game = createGame(level);
   bumpedBy = { zombie: 0, car: 0, train: 0 };
@@ -266,7 +273,8 @@ document.addEventListener('visibilitychange', () => {
   if (save.walk && lock) {
     noteVisibility(lock, document.hidden);
     writeSave(save);
-    if (!document.hidden && mode !== 'walk') screens.lockWaiting(save.walk);
+    // Only over the menu, never over a commute.
+    if (!document.hidden && mode === 'menu') showLock(save.walk);
   }
 });
 // iOS can drop a backgrounded page without warning: record that the screen went away.
@@ -360,17 +368,25 @@ function finish(): void {
   mode = 'over';
   controls.enabled = false;
   controls.release();
-  lastShare = '';
+  shareText = '';
+  sharePicture = null;
   save.stats.bumps += game.hits;
   save.stats.nearMisses += game.nearMisses;
   logAttempt(game.status === 'won' ? 'won' : 'lost');
   if (game.status === 'won') {
     const r = scoreResult(game);
     save.stats.commutes += 1;
+    if (challenge) {
+      const beaten = r.score > challenge.score;
+      prepareShare(r, beaten ? `I beat a friend's score on Commute #${level.number}` : `I made Commute #${level.number}`, `Commute #${level.number}`);
+      writeSave(save);
+      screens.challengeWon(challenge, r);
+      return;
+    }
     save.bestLevel = Math.max(save.bestLevel, level.number);
     if (dailyKey) {
       recordDaily(save.daily, dailyKey, r.score);
-      lastShare = `I made today's Phone Zombies Commute with ${r.stars} star${r.stars === 1 ? '' : 's'} and ${r.score} points. Can you?`;
+      prepareShare(r, "I made today's commute", `Daily commute ${dailyKey}`);
       writeSave(save);
       // A day older than the last one recorded (clock set back) leaves that record alone, so show this run's score.
       screens.dailyWon(level, r, save.daily.streak, save.daily.scoreDay === dailyKey ? save.daily.score : r.score);
@@ -381,12 +397,17 @@ function finish(): void {
     save.run.score += r.score;
     const newBest = save.run.score > save.highScore;
     save.highScore = Math.max(save.highScore, save.run.score);
-    lastShare = `I made Commute #${level.number} in Phone Zombies Commute with ${r.stars} star${r.stars === 1 ? '' : 's'} (run score ${save.run.score}), and I have walked ${save.stats.steps} real steps to keep my runs alive.`;
+    prepareShare(r, `I made Commute #${level.number}`, `Commute #${level.number}`);
     writeSave(save);
     screens.won(level, r, newBest);
   } else {
     const score = Math.round(game.score);
     const progress = routeProgress();
+    if (challenge) {
+      writeSave(save);
+      screens.challengeLost(challenge, score, progress);
+      return;
+    }
     if (dailyKey) {
       writeSave(save);
       screens.dailyLost(score, progress);
@@ -398,16 +419,61 @@ function finish(): void {
   }
 }
 
-let lastShare = '';
+let shareText = '';
+let shareLink = '';
+let sharePicture: File | null = null;
+
+/** Gets everything ready while the result is on screen: iOS only opens the share sheet straight from the tap. */
+function prepareShare(r: Result, claim: string, title: string): void {
+  shareText = `${claim} in Phone Zombies Commute: ${r.stars} star${r.stars === 1 ? '' : 's'}, ${r.score} points. Same commute, your turn:`;
+  shareLink = location.href.split('#')[0] + challengeHash({ level: level.number, seed: level.seed, modifier: level.modifier, score: r.score });
+  const finished = game;
+  void shareCard(finished, { title, result: r, steps: save.stats.steps, cap: outfitById(save.outfit).cap })
+    .then((file) => {
+      if (game === finished) sharePicture = file;
+    })
+    .catch(() => {
+      // No picture: the text and link are still shared.
+    });
+}
 
 async function shareResult(): Promise<void> {
-  const url = location.href.split('#')[0] ?? location.href;
+  const files = sharePicture ? [sharePicture] : [];
   try {
-    await navigator.share({ title: 'Phone Zombies Commute', text: lastShare, url });
+    // With a picture attached some apps drop a separate link, so it goes in the text.
+    if (files.length > 0 && navigator.canShare?.({ files })) await navigator.share({ files, text: `${shareText} ${shareLink}` });
+    else await navigator.share({ title: 'Phone Zombies Commute', text: shareText, url: shareLink });
   } catch {
     // Cancelled, or sharing is not available: nothing to do.
   }
 }
+
+async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function showLock(walk: WalkRecord): void {
+  screens.lockWaiting(walk, parseChallenge(location.hash) !== null);
+}
+
+/** Offers the commute in the page address, if there is one, and clears it so a reload does not offer it again. */
+function openChallengeLink(): void {
+  const found = parseChallenge(location.hash);
+  if (!found || mode !== 'menu') return;
+  // A locked walk comes first: until its check-in is over, the link stays in the address.
+  if (save.walk?.lock) {
+    showLock(save.walk);
+    return;
+  }
+  history.replaceState(null, '', location.pathname + location.search);
+  screens.challenge(found);
+}
+addEventListener('hashchange', openChallengeLink);
 
 function backupFile(): File {
   return new File([exportSave(save)], `phone-zombies-commute-${dayKey()}.json`, { type: 'application/json' });
@@ -508,7 +574,7 @@ async function walkLock(withLocation: boolean): Promise<void> {
   writeSave(save);
   // The player may have cancelled, given up or started walking while the location request was pending.
   if (!current || save.walk !== walk || !walk.lock || mode !== 'menu') return;
-  screens.lockWaiting(walk);
+  showLock(walk);
 }
 
 let checkingIn = false;
@@ -634,7 +700,7 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
     // A new version took over. Never reload mid-run; offer it on the menu instead.
     if (!hadController) return;
     updateReady = true;
-    if (mode === 'menu') screens.menu(save, updateReady);
+    screens.offerUpdate(save);
   });
   addEventListener('load', () => {
     navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, { scope: import.meta.env.BASE_URL }).catch(() => {});

@@ -105,6 +105,95 @@ describe.skipIf(!chrome && !process.env.CI)('the built app in a real browser', (
     expect(await page.getByLabel('Larger text').isChecked()).toBe(true);
   }, 30_000);
 
+  it("opens a friend's challenge link once", async () => {
+    // A bare hash change does not reload the page, as when the app is already open.
+    await page.goto(`${url}#beat=1.4.abc.rain.1234`);
+    await heading('A friend dares you');
+    await page.getByText('1234').waitFor();
+    expect(new URL(page.url()).hash).toBe('');
+    await tap('Beat it');
+    await page.getByText('Rain:').waitFor();
+    // Another link, tapped while playing, waits until the player is back at the menu.
+    await tap('Go!');
+    await page.evaluate(() => {
+      location.hash = '#beat=1.5.abc.none.777';
+    });
+    await page.keyboard.press('Escape');
+    await heading('Paused');
+    await tap('Quit to menu');
+    await heading('A friend dares you');
+    await page.getByText('777').waitFor();
+    await tap('Not now');
+    await heading(/Phone Zombies/);
+    await page.goto(`${url}#beat=nonsense`);
+    await page.reload();
+    await heading(/Phone Zombies/);
+  }, 30_000);
+
+  it('keeps a challenge for after a locked walk', async () => {
+    const lockAndLoad = async (hash: string): Promise<void> => {
+      await page.evaluate((link) => {
+        const lock = { at: Date.now() - 1000, hiddenAt: null, hiddenMs: 0, locate: false, fix: null };
+        localStorage.setItem('pzc:save:v1', JSON.stringify({ walk: { required: 200, pure: 0, zombie: 0, level: 3, seed: 7, score: 10, lock } }));
+        history.replaceState(null, '', `/${link}`);
+      }, hash);
+      await page.reload();
+    };
+    // Opened from cold with a walk under way.
+    await lockAndLoad('#beat=1.4.abc.none.1234');
+    await heading('Lock it and go');
+    await page.getByText(/challenge will be waiting/).waitFor();
+    await tap('Cancel this walk');
+    await heading('A friend dares you');
+    await tap('Not now');
+    // The walk itself is still there.
+    await page.getByRole('button', { name: /Walk to continue/ }).waitFor();
+    // Tapped while the walk screen is already showing, then the app is left and opened again.
+    await lockAndLoad('');
+    await heading('Lock it and go');
+    expect(await page.getByText(/challenge will be waiting/).count()).toBe(0);
+    await page.evaluate(() => {
+      location.hash = '#beat=1.5.abc.none.777';
+    });
+    await page.getByText(/challenge will be waiting/).waitFor();
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await heading('Lock it and go');
+    await tap('Check in');
+    await page.getByText('Checked in').waitFor();
+    await page.reload();
+    await heading('A friend dares you');
+    await page.getByText('777').waitFor();
+  }, 30_000);
+
+  it('leaves a challenge or settings on screen when an update arrives', async () => {
+    const update = (): Promise<boolean> => page.evaluate(() => navigator.serviceWorker.dispatchEvent(new Event('controllerchange')));
+    const banner = page.getByRole('button', { name: /New version ready/ });
+    await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+    await page.waitForFunction(() => navigator.serviceWorker.controller !== null);
+    // Only a page that a worker already controlled when it loaded offers updates.
+    await page.reload();
+    await page.evaluate(() => {
+      location.hash = '#beat=1.5.abc.none.777';
+    });
+    await heading('A friend dares you');
+    await update();
+    await heading('A friend dares you');
+    await tap('Not now');
+    await banner.waitFor();
+    await page.reload();
+    await tap('Settings');
+    await update();
+    await heading('Settings');
+    await tap('Back');
+    await banner.waitFor();
+    // On the menu itself it shows straight away.
+    await page.reload();
+    await heading(/Phone Zombies/);
+    expect(await banner.count()).toBe(0);
+    await update();
+    await banner.waitFor();
+  }, 30_000);
+
   it('measures the walking pace from motion events', async () => {
     await page.context().grantPermissions(['accelerometer', 'gyroscope']);
     await tap('Settings');

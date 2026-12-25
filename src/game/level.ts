@@ -6,6 +6,9 @@ import type {
   Decor, LiftSpec, Level, PickupSpec, Rect, SignMode, ThemeId, Wall, WallKind, Zone, ZombieKind, ZombieSpec,
 } from './types';
 
+/** Bump whenever the same number and seed stop giving the same commute, so old challenge links can say so. */
+export const LEVEL_VERSION = 1;
+
 export const WORLD_W = 14;
 const START_CLEAR = 8;
 const TRAIN_H = 4;

@@ -22,6 +22,7 @@ import { Calibration } from './walk/calibrate';
 import { stepsRequired } from './walk/credit';
 import { cleanHeight } from './walk/gait';
 import { LiveWalk } from './walk/live';
+import { addWeekSteps, currentWeek, WEEKLY_GOAL } from './walk/week';
 import { beginLock, checkIn, noteVisibility } from './walk/lock';
 
 type Mode = 'menu' | 'briefing' | 'playing' | 'paused' | 'over' | 'walk';
@@ -114,16 +115,39 @@ const screens = new Screens(
     walkLive,
     walkLock: (withLocation) => void walkLock(withLocation),
     checkIn: () => void doCheckIn(),
-    keepWalking: () => void walkLock(wantedLocation),
+    keepWalking: () => {
+      if (save.walk?.stroll) beginStroll();
+      void walkLock(wantedLocation);
+    },
     cancelLock: () => {
       if (!save.walk) return;
       save.walk.lock = null;
+      const { stroll } = save.walk;
+      if (stroll) save.walk = null;
       writeSave(save);
-      screens.continueScreen(save.walk, save.run);
+      if (save.walk) screens.continueScreen(save.walk, save.run, save.week.passes);
+      else screens.stroll(save);
       openChallengeLink();
     },
     finishWalk,
     giveUp,
+    stroll: () => {
+      save.week = currentWeek(save.week);
+      screens.stroll(save);
+    },
+    strollLive: () => {
+      beginStroll();
+      walkLive();
+    },
+    strollLock: (withLocation) => {
+      beginStroll();
+      void walkLock(withLocation);
+    },
+    usePass: () => {
+      if (!save.walk || save.walk.stroll || save.week.passes < 1) return;
+      save.week.passes -= 1;
+      finishWalk();
+    },
     playDaily: () => {
       const key = dayKey();
       dailyKey = key;
@@ -195,6 +219,24 @@ const screens = new Screens(
   `${__BUILD_LABEL__} · ${__BUILD_SHA__}`,
 );
 
+/** Real steps count towards the caps, and towards the goal of the week they were walked in. */
+function creditSteps(steps: number, walkedAt = new Date()): void {
+  if (steps <= 0) return;
+  const { rewarded } = currentWeek(save.week, walkedAt);
+  save.stats.steps += steps;
+  save.week = addWeekSteps(save.week, steps, walkedAt);
+  if (save.week.rewarded && !rewarded) {
+    sfx.play('win');
+    vibrate([120, 60, 120]);
+  }
+}
+
+function beginStroll(): void {
+  save.week = currentWeek(save.week);
+  const left = WEEKLY_GOAL - save.week.steps;
+  save.walk = { stroll: true, required: left > 0 ? left : WEEKLY_GOAL / 2, pure: 0, zombie: 0, level: 1, seed: 1, score: 0, lock: null };
+}
+
 function toMenu(): void {
   mode = 'menu';
   walkScreen.hide();
@@ -204,6 +246,8 @@ function toMenu(): void {
   level = game.level;
   snapCamera = true;
   acc = 0;
+  // A stroll only outlives its screen while the phone is locked: its steps are already counted.
+  if (save.walk?.stroll && !save.walk.lock) save.walk = null;
   const lock = save.walk?.lock;
   if (save.walk && lock) {
     noteVisibility(lock, document.hidden);
@@ -415,7 +459,7 @@ function finish(): void {
     }
     save.walk = { required: stepsRequired(save.run.continues), pure: 0, zombie: 0, level: level.number, seed: level.seed, score, lock: null };
     writeSave(save);
-    screens.lost(level, score, progress, save.walk, save.run);
+    screens.lost(level, score, progress, save.walk, save.run, save.week.passes);
   }
 }
 
@@ -533,7 +577,7 @@ function walkLive(): void {
       }
     },
     () => {
-      save.stats.steps += walk.pure - countedPure;
+      creditSteps(walk.pure - countedPure);
       save.stats.zombieSteps += walk.zombie - countedZombie;
       countedPure = walk.pure;
       countedZombie = walk.zombie;
@@ -560,8 +604,11 @@ function stopLive(message = ''): void {
   live = null;
   walkScreen.hide();
   mode = 'menu';
+  const stroll = save.walk?.stroll;
+  if (stroll) save.walk = null;
   writeSave(save);
-  if (save.walk) screens.continueScreen(save.walk, save.run, message);
+  if (stroll) screens.stroll(save, message);
+  else if (save.walk) screens.continueScreen(save.walk, save.run, save.week.passes, message);
   else toMenu();
 }
 
@@ -584,6 +631,8 @@ async function doCheckIn(): Promise<void> {
   if (!walk || checkingIn) return;
   checkingIn = true;
   const before = walk.pure;
+  // A walk that starts on Sunday and is checked in on Monday belongs to Sunday's week.
+  const setOff = new Date(Math.min(walk.lock?.at ?? Date.now(), Date.now()));
   let outcome: Awaited<ReturnType<typeof checkIn>>;
   try {
     outcome = await checkIn(walk, save.gait);
@@ -591,10 +640,10 @@ async function doCheckIn(): Promise<void> {
     checkingIn = false;
   }
   if (outcome.stale) return;
-  save.stats.steps += walk.pure - before;
+  creditSteps(walk.pure - before, setOff);
   writeSave(save);
   if (outcome.credit.steps > 0) sfx.play(walk.pure >= walk.required ? 'win' : 'coffee');
-  screens.checkInResult(walk, outcome, save.run);
+  screens.checkInResult(walk, outcome, save);
 }
 
 function finishWalk(): void {
@@ -602,7 +651,7 @@ function finishWalk(): void {
   live?.stop();
   live = null;
   walkScreen.hide();
-  if (!walk) {
+  if (!walk || walk.stroll) {
     toMenu();
     return;
   }

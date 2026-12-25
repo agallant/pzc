@@ -10,6 +10,7 @@ import type { Run, Save, Settings, WalkRecord } from '../platform/storage';
 import type { CalibrationEnd } from '../walk/calibrate';
 import { CALIBRATION_STEPS, MAX_HEIGHT, MIN_HEIGHT, pace } from '../walk/gait';
 import type { CheckInOutcome } from '../walk/lock';
+import { currentWeek, MAX_PASSES, WEEKLY_GOAL } from '../walk/week';
 
 export interface ScreenActions {
   play(): void;
@@ -25,6 +26,12 @@ export interface ScreenActions {
   keepWalking(): void;
   cancelLock(): void;
   finishWalk(): void;
+  /** Opens the weekly walk screen. */
+  stroll(): void;
+  strollLive(): void;
+  strollLock(withLocation: boolean): void;
+  /** Continue without walking now, with a pass earned by walking earlier. */
+  usePass(): void;
   giveUp(): void;
   playDaily(): void;
   share(): void;
@@ -56,6 +63,10 @@ function esc(s: string): string {
 
 function starRow(n: number): string {
   return `<span class="stars" role="img" aria-label="${n} of 3 stars">${[1, 2, 3].map((i) => `<span class="star${i <= n ? ' on' : ''}" aria-hidden="true">★</span>`).join('')}</span>`;
+}
+
+function passButton(passes: number): string {
+  return passes > 0 ? `<button class="btn" data-action="pass">Use a free continue (${passes} left, earned by walking)</button>` : '';
 }
 
 const TIPS = [
@@ -141,6 +152,8 @@ export class Screens {
         : streak > 0
           ? `Daily commute &middot; keep your ${streak}-day streak`
           : `Daily commute${twist ? ` &middot; ${MODIFIERS[twist].name}` : ''}`;
+    const week = currentWeek(save.week);
+    const weekLabel = week.rewarded ? `Weekly walk done &middot; ${week.steps}` : `Weekly walk &middot; ${week.steps}/${WEEKLY_GOAL}`;
     const primary = walk
       ? `<button class="btn primary" data-action="walk" data-autofocus>Walk to continue (${walk.pure}/${walk.required})</button>`
       : `<button class="btn primary" data-action="play" data-autofocus>${n === 1 && !inRun ? 'Start commuting' : `Commute #${n}`}</button>`;
@@ -151,6 +164,7 @@ export class Screens {
         <p class="lede">Cross the city to your train. Everyone else is staring at a phone. Don&rsquo;t get bumped. Don&rsquo;t become one of them.</p>
         ${primary}
         <button class="btn" data-action="daily">${dailyLabel}</button>
+        ${walk ? '' : `<button class="btn" data-action="stroll">${weekLabel}</button>`}
         <div class="row">
           <button class="btn" data-action="how">How to play</button>
           <button class="btn" data-action="stats">Stats</button>
@@ -161,7 +175,8 @@ export class Screens {
       </div>`,
       {
         play: () => this.actions.play(),
-        walk: () => this.continueScreen(save.walk as WalkRecord, save.run),
+        walk: () => this.continueScreen(save.walk as WalkRecord, save.run, save.week.passes),
+        stroll: () => this.actions.stroll(),
         daily: () => this.actions.playDaily(),
         stats: () => this.stats(save, updateReady),
         how: () => this.how(save, updateReady),
@@ -340,21 +355,22 @@ export class Screens {
     );
   }
 
-  lost(level: Level, score: number, progress: number, walk: WalkRecord, run: Run): void {
+  lost(level: Level, score: number, progress: number, walk: WalkRecord, run: Run, passes: number): void {
     this.show(
       `<div class="card">
         <p class="eyebrow">Commute #${level.number}</p>
         <h2>Phone-zombified!</h2>
         <p class="lede">You got bumped one time too many and ended up staring at your screen like everybody else. You covered ${progress}% of the way (${score} points).</p>
         <button class="btn primary" data-action="walk" data-autofocus>Walk to continue</button>
+        ${passButton(passes)}
         <button class="btn" data-action="giveUp">Give up and start a new run</button>
       </div>`,
-      { walk: () => this.continueScreen(walk, run), giveUp: () => this.giveUpConfirm(walk, run) },
+      { walk: () => this.continueScreen(walk, run, passes), pass: () => this.actions.usePass(), giveUp: () => this.giveUpConfirm(walk, run, passes) },
       false,
     );
   }
 
-  private giveUpConfirm(walk: WalkRecord, run: Run): void {
+  private giveUpConfirm(walk: WalkRecord, run: Run, passes: number): void {
     this.show(
       `<div class="card">
         <h2>Give up this run?</h2>
@@ -362,11 +378,11 @@ export class Screens {
         <button class="btn danger" data-action="yes" data-autofocus>Yes, start a new run</button>
         <button class="btn" data-action="no">Back</button>
       </div>`,
-      { yes: () => this.actions.giveUp(), no: () => this.continueScreen(walk, run) },
+      { yes: () => this.actions.giveUp(), no: () => this.continueScreen(walk, run, passes) },
     );
   }
 
-  continueScreen(walk: WalkRecord, run: Run, message = ''): void {
+  continueScreen(walk: WalkRecord, run: Run, passes: number, message = ''): void {
     if (walk.lock) {
       this.lockWaiting(walk);
       return;
@@ -395,13 +411,46 @@ export class Screens {
                <p class="muted small">Check in when you&rsquo;re back. Counts the time the screen was off.</p>
                <label class="toggle small"><input type="checkbox" id="loc" /> <span>Verify with my location for full credit (optional, stays on this phone)</span></label>`
         }
+        ${ready ? '' : passButton(passes)}
         <button class="btn quiet" data-action="giveUp">Give up and start a new run</button>
       </div>`,
       {
         live: () => this.actions.walkLive(),
         lock: () => this.actions.walkLock((this.root.querySelector<HTMLInputElement>('#loc')?.checked) ?? false),
         finish: () => this.actions.finishWalk(),
-        giveUp: () => this.giveUpConfirm(walk, run),
+        pass: () => this.actions.usePass(),
+        giveUp: () => this.giveUpConfirm(walk, run, passes),
+      },
+    );
+  }
+
+  /** A walk with no commute waiting on it, towards the weekly goal. */
+  stroll(save: Save, message = ''): void {
+    const week = currentWeek(save.week);
+    const pct = Math.min(100, Math.round((100 * week.steps) / WEEKLY_GOAL));
+    const held = week.passes > 0 ? `<p class="muted">Free continues in hand: <b>${week.passes}</b>${week.passes >= MAX_PASSES ? ', the most you can hold. Use one to make room' : ''}</p>` : '';
+    this.show(
+      `<div class="card walkcard">
+        <p class="eyebrow">Weekly walk</p>
+        <h2>${week.rewarded ? 'Goal reached!' : 'Walk before you need to'}</h2>
+        ${message ? `<p class="notice" role="alert">${esc(message)}</p>` : ''}
+        <p class="lede">${
+          week.rewarded
+            ? 'That is this week&rsquo;s walk done. More steps still unlock caps, and the count starts again on Monday.'
+            : `Walk <b>${WEEKLY_GOAL}</b> real steps in a week, about 20 minutes, and earn a free continue. The walks you take to keep a run alive count too.`
+        }</p>
+        <div class="meter" role="img" aria-label="${week.steps} of ${WEEKLY_GOAL} steps this week"><div class="meter-fill" style="width:${pct}%"></div></div>
+        <p class="muted">${week.steps}/${WEEKLY_GOAL} steps this week</p>
+        ${held}
+        <button class="btn primary" data-action="live" data-autofocus>Walk with the screen on</button>
+        <button class="btn" data-action="lock">Lock my phone and walk</button>
+        <label class="toggle small"><input type="checkbox" id="loc" /> <span>Verify with my location for full credit (optional, stays on this phone)</span></label>
+        <button class="btn quiet" data-action="quit">Menu</button>
+      </div>`,
+      {
+        live: () => this.actions.strollLive(),
+        lock: () => this.actions.strollLock(this.root.querySelector<HTMLInputElement>('#loc')?.checked ?? false),
+        quit: () => this.actions.quit(),
       },
     );
   }
@@ -427,9 +476,13 @@ export class Screens {
     );
   }
 
-  checkInResult(walk: WalkRecord, o: CheckInOutcome, run: Run): void {
+  checkInResult(walk: WalkRecord, o: CheckInOutcome, save: Save): void {
     const c = o.credit;
     const done = walk.pure >= walk.required;
+    // Steps from a walk that began before Monday went to that week, so show that one.
+    const thisWeek = currentWeek(save.week);
+    const earlier = c.steps > 0 && thisWeek.monday !== save.week.monday;
+    const weekLine = `${(earlier ? save.week : thisWeek).steps}/${WEEKLY_GOAL} steps ${earlier ? 'in the week you set off' : 'this week'}`;
     const line =
       c.reason === 'vehicle'
         ? 'That looked like a bike, a car or a train, not a walk. No steps this time.'
@@ -439,12 +492,14 @@ export class Screens {
     this.show(
       `<div class="card walkcard">
         <p class="eyebrow">Checked in</p>
-        <h2>${done ? 'You walked it off!' : 'Nice walk'}</h2>
+        <h2>${done && !walk.stroll ? 'You walked it off!' : c.steps > 0 ? 'Nice walk' : 'No steps this time'}</h2>
         <p class="lede">${line}</p>
         ${o.locationFailed ? '<p class="muted">We could not get a location fix, so this counted as an honour-system walk.</p>' : ''}
-        <p class="muted">${walk.pure}/${walk.required} pure steps</p>
+        <p class="muted">${walk.stroll ? `${weekLine}${save.week.passes > 0 ? ` &middot; free continues in hand: ${save.week.passes}` : ''}` : `${walk.pure}/${walk.required} pure steps`}</p>
         ${
-          done
+          walk.stroll
+            ? '<button class="btn primary" data-action="quit" data-autofocus>Menu</button><button class="btn" data-action="again">Keep walking</button>'
+            : done
             ? '<button class="btn primary" data-action="finish" data-autofocus>Back to the commute</button>'
             : '<button class="btn primary" data-action="again" data-autofocus>Keep walking</button><button class="btn" data-action="more">Other options</button>'
         }
@@ -452,7 +507,8 @@ export class Screens {
       {
         finish: () => this.actions.finishWalk(),
         again: () => this.actions.keepWalking(),
-        more: () => this.continueScreen(walk, run),
+        more: () => this.continueScreen(walk, save.run, save.week.passes),
+        quit: () => this.actions.quit(),
       },
     );
   }

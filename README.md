@@ -53,6 +53,12 @@ the slow full measurement is opt-in: `PZC_BALANCE=1 npx vitest run tests/balance
 **Playtesting.** Settings, Playtest report shows how your recent commutes went and exports them as text
 (level, result, hearts, bumps, time; no name, dates or location) for tuning the difficulty.
 
+**Weekly walk.** Walk 2000 real steps in a week, in one go or several, and you earn a free continue (two at
+most in hand). Walks taken to keep a run alive count too. A phone-locked walk counts for the
+week it started in, even if you check in after Monday has begun.
+
+**Challenges.** Share a result and the link carries that exact commute, so a friend can try to beat your score.
+
 **Walking to continue.** When you run out of hearts, pick "Walk with the screen on" (pocket the phone;
 steps are counted live from the motion sensors, and looking at the phone or touching it makes them
 "zombie steps") or "Lock my phone and walk" (check in when you are back; the time the screen was off is

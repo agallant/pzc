@@ -194,6 +194,51 @@ describe.skipIf(!chrome && !process.env.CI)('the built app in a real browser', (
     await banner.waitFor();
   }, 30_000);
 
+  it('takes a weekly walk, and spends a free continue on a lost run', async () => {
+    await page.evaluate(() => {
+      const walk = { required: 200, pure: 0, zombie: 0, level: 3, seed: 5, score: 40, lock: null };
+      localStorage.setItem('pzc:save:v1', JSON.stringify({ run: { level: 3, score: 900, continues: 1 }, walk, week: { passes: 1 } }));
+    });
+    await page.reload();
+    await tap('Walk to continue (0/200)');
+    await tap('Use a free continue (1 left, earned by walking)');
+    await page.getByText('Commute #3').waitFor();
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('pzc:save:v1') ?? '{}'));
+    expect(saved).toMatchObject({ walk: null, run: { level: 3, score: 900, continues: 2 }, week: { passes: 0 } });
+    await page.reload();
+    await tap(/^Weekly walk/);
+    await tap('Lock my phone and walk');
+    await heading('Lock it and go');
+    await tap('Check in');
+    await heading('No steps this time');
+    // A weekly walk leaves the run alone.
+    const after = await page.evaluate(() => JSON.parse(localStorage.getItem('pzc:save:v1') ?? '{}'));
+    expect(after.run).toMatchObject({ level: 3, score: 900, continues: 2 });
+    await tap('Menu');
+    await heading(/Phone Zombies/);
+    const lateCheckIn = async (hiddenMs: number): Promise<void> => {
+      await page.evaluate((away) => {
+        const save = JSON.parse(localStorage.getItem('pzc:save:v1') ?? '{}');
+        const lock = { at: new Date(2020, 0, 12, 21).getTime(), hiddenAt: null, hiddenMs: away, locate: false, fix: null };
+        const walk = { stroll: true, required: 100, pure: 0, zombie: 0, level: 1, seed: 1, score: 0, lock };
+        localStorage.setItem('pzc:save:v1', JSON.stringify({ ...save, walk, week: { monday: '2020-01-06', steps: 1900, rewarded: false, passes: 1 } }));
+      }, hiddenMs);
+      await page.reload();
+      await tap('Check in');
+    };
+    // No steps, checked in after a Monday: last week's count must not show as this week's.
+    await lateCheckIn(0);
+    await heading('No steps this time');
+    await page.getByText('0/2000 steps this week · free continues in hand: 1', { exact: true }).waitFor();
+    await tap('Menu');
+    // A Sunday evening walk checked in later still finishes Sunday's week, and the new week starts from nothing.
+    await lateCheckIn(20 * 60_000);
+    await heading('Nice walk');
+    await page.getByText(/^\d{4}\/2000 steps in the week you set off · free continues in hand: 2$/).waitFor();
+    await tap('Menu');
+    await page.getByRole('button', { name: 'Weekly walk · 0/2000' }).waitFor();
+  }, 30_000);
+
   it('measures the walking pace from motion events', async () => {
     await page.context().grantPermissions(['accelerometer', 'gyroscope']);
     await tap('Settings');

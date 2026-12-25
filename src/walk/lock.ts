@@ -54,7 +54,8 @@ export async function checkIn(walk: WalkRecord, gait: Gait, now = Date.now()): P
   const to = wantsLocation ? await getFix() : null;
   if (walk.lock !== lock) return stale;
   const credit = checkInCredit({ awayMs: lock.hiddenMs, elapsedMs: now - lock.at, from: lock.fix, to, ...pace(gait) });
-  walk.pure = Math.min(walk.required, walk.pure + credit.steps);
+  // A stroll has nothing to pay off, so a long one keeps every step it earned.
+  walk.pure = walk.stroll ? walk.pure + credit.steps : Math.min(walk.required, walk.pure + credit.steps);
   walk.lock = null;
   return { credit, locationFailed: wantsLocation && (!lock.fix || !to) };
 }

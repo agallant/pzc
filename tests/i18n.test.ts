@@ -34,5 +34,10 @@ describe('translations', () => {
     expect(pickLanguage('?lang=en', ['nl'])).toBe('en');
     expect(pickLanguage('?lang=pseudo', ['nl'])).toBe('pseudo');
     expect(pickLanguage('?lang=constructor', ['fr'])).toBe('en');
+    // A regional catalog wins over the plain language, whatever the case.
+    addCatalog('pt', { text: {} });
+    addCatalog('pt-BR', { text: {} });
+    expect(pickLanguage('', ['pt-br'])).toBe('pt-BR');
+    expect(pickLanguage('', ['pt-PT'])).toBe('pt');
   });
 });

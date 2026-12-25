@@ -254,7 +254,7 @@ describe.skipIf(!chrome && !process.env.CI)('the built app in a real browser', (
         const screen = document.querySelector<HTMLElement>('#screen');
         return { left: (screen?.textContent ?? '').replace(/\u27e6[^\u27e7]*\u27e7/g, ''), overflow: (screen?.scrollWidth ?? 0) - (screen?.clientWidth ?? 0) };
       });
-      expect(left.replace(allowed, '')).not.toMatch(/[a-z]{3,}/i);
+      expect(left.replace(allowed, '')).not.toMatch(/[a-z]/i);
       expect(overflow).toBeLessThanOrEqual(0);
     };
     const action = (name: string): Promise<void> => page.locator(`[data-action="${name}"]`).tap();

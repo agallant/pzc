@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import type { StickView } from '../platform/input';
 import { STICK_MAX } from '../platform/input';
 import { clamp } from './geometry';
@@ -129,18 +130,18 @@ export class Fx {
   handle(e: GameEvent): void {
     switch (e.type) {
       case 'hit':
-        this.text(e.x, e.y - 0.8, e.by === 'car' ? 'HONK!' : e.by === 'train' ? 'MISSED IT!' : 'BUMP!', '#ff6b6b');
+        this.text(e.x, e.y - 0.8, e.by === 'car' ? t('HONK!') : e.by === 'train' ? t('MISSED IT!') : t('BUMP!'), '#ff6b6b');
         this.burst(e.x, e.y, '#ff6b6b', 14);
         if (!this.reduced) this.shake = 0.6;
         break;
       case 'nearMiss':
-        this.text(e.x, e.y - 0.9, e.combo > 1 ? `Excuse me! x${e.combo}` : 'Excuse me!', '#ffd166');
+        this.text(e.x, e.y - 0.9, e.combo > 1 ? t('Excuse me! x{n}', { n: e.combo }) : t('Excuse me!'), '#ffd166');
         break;
       case 'coin':
         this.burst(e.x, e.y, '#ffd34d', 5);
         break;
       case 'coffee':
-        this.text(e.x, e.y - 0.8, 'CAFFEINATED!', '#c98b5b');
+        this.text(e.x, e.y - 0.8, t('CAFFEINATED!'), '#c98b5b');
         this.burst(e.x, e.y, '#c98b5b', 10);
         break;
       default:

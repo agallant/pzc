@@ -54,11 +54,15 @@ export function tn(n: number, one: string, other: string): string {
 
 /** The language to use: one asked for in the address, else the first of the device's languages there is a catalog for. */
 export function pickLanguage(search: string, preferred: readonly string[]): string {
-  const asked = new URLSearchParams(search).get('lang');
-  if (asked === 'pseudo' || (asked && Object.hasOwn(CATALOGS, asked))) return asked;
+  const find = (tag: string): string | undefined => Object.keys(CATALOGS).find((code) => code.toLowerCase() === tag.toLowerCase());
+  const asked = new URLSearchParams(search).get('lang') ?? '';
+  if (asked === 'pseudo') return asked;
+  const exact = find(asked);
+  if (exact) return exact;
   for (const tag of preferred) {
-    const base = tag.toLowerCase().split('-')[0] ?? '';
-    if (Object.hasOwn(CATALOGS, base)) return base;
+    // A regional catalog (pt-BR) before the plain language (pt).
+    const code = find(tag) ?? find(tag.split('-')[0] ?? '');
+    if (code) return code;
   }
   return 'en';
 }

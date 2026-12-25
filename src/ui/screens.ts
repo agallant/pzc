@@ -64,7 +64,7 @@ function esc(s: string): string {
 }
 
 function starRow(n: number): string {
-  return `<span class="stars" role="img" aria-label="${t('{n} of 3 stars', { n })}">${[1, 2, 3].map((i) => `<span class="star${i <= n ? ' on' : ''}" aria-hidden="true">★</span>`).join('')}</span>`;
+  return `<span class="stars" role="img" aria-label="${esc(t('{n} of 3 stars', { n }))}">${[1, 2, 3].map((i) => `<span class="star${i <= n ? ' on' : ''}" aria-hidden="true">★</span>`).join('')}</span>`;
 }
 
 const TOGGLES: readonly (readonly [keyof Settings, string])[] = [
@@ -271,7 +271,7 @@ export class Screens {
     this.show(
       `<div class="card">
         <p class="eyebrow">${t('Commute #{n}', { n: level.number })}</p>
-        <h2>${esc(level.from)} <span class="arrow" aria-label="${t('to')}">&rarr;</span> ${esc(level.to)}</h2>
+        <h2>${esc(level.from)} <span class="arrow" aria-label="${esc(t('to'))}">&rarr;</span> ${esc(level.to)}</h2>
         <p class="lede">${t('Your train leaves from <b>Platform {platform}</b>, <b>Car {car}</b>. The doors close in <b>{seconds} seconds</b>.', { platform: level.platform, car: level.car, seconds: level.timeLimit })}</p>
         ${twist ? `<p class="persona"><b>${esc(t(twist.name))}:</b> ${esc(t(twist.blurb))}</p>` : ''}
         ${who}
@@ -305,7 +305,7 @@ export class Screens {
     return {
       share: () => this.actions.share(),
       picture: (el) => {
-        el.textContent = this.actions.savePicture() ? 'Saved' : 'No picture yet';
+        el.textContent = this.actions.savePicture() ? t('Saved') : t('No picture yet');
       },
       copyLink: async (el) => {
         el.textContent = (await this.actions.copyLink()) ? t('Copied') : t('Could not copy');
@@ -397,10 +397,10 @@ export class Screens {
   private giveUpConfirm(walk: WalkRecord, run: Run, passes: number): void {
     this.show(
       `<div class="card">
-        <h2>Give up this run?</h2>
-        <p class="lede">Your run score of <b>${run.score + walk.score}</b> is banked, and you start again from Commute 1.</p>
-        <button class="btn danger" data-action="yes" data-autofocus>Yes, start a new run</button>
-        <button class="btn" data-action="no">Back</button>
+        <h2>${t('Give up this run?')}</h2>
+        <p class="lede">${t('Your run score of <b>{score}</b> is banked, and you start again from Commute 1.', { score: run.score + walk.score })}</p>
+        <button class="btn danger" data-action="yes" data-autofocus>${t('Yes, start a new run')}</button>
+        <button class="btn" data-action="no">${t('Back')}</button>
       </div>`,
       { yes: () => this.actions.giveUp(), no: () => this.continueScreen(walk, run, passes) },
     );
@@ -791,13 +791,13 @@ export class Screens {
   dailyWon(level: Level, r: Result, streak: number, best: number): void {
     this.show(
       `<div class="card">
-        <p class="eyebrow">Daily commute</p>
+        <p class="eyebrow">${t('Daily commute')}</p>
         <h2>${t('You made the train!')}</h2>
         ${starRow(r.stars)}
         <p class="score-big">${r.score}</p>
-        <p class="muted">Today&rsquo;s best ${best} &middot; ${tn(streak, 'Streak <b>{n}</b> day', 'Streak <b>{n}</b> days')}</p>
+        <p class="muted">${t('Today&rsquo;s best {best}', { best })} &middot; ${tn(streak, 'Streak <b>{n}</b> day', 'Streak <b>{n}</b> days')}</p>
         ${this.shareButtons()}
-        <button class="btn" data-action="again">Beat your score</button>
+        <button class="btn" data-action="again">${t('Beat your score')}</button>
         <button class="btn primary" data-action="quit" data-autofocus>${t('Menu')}</button>
       </div>`,
       { ...this.shareHandlers(), again: () => this.actions.playDaily(), quit: () => this.actions.quit() },
@@ -809,10 +809,10 @@ export class Screens {
   dailyLost(score: number, progress: number): void {
     this.show(
       `<div class="card">
-        <p class="eyebrow">Daily commute</p>
+        <p class="eyebrow">${t('Daily commute')}</p>
         <h2>${t('Phone-zombified!')}</h2>
-        <p class="lede">You covered ${progress}% of today&rsquo;s commute (${score} points). Everyone gets the same commute today, so you can try it again.</p>
-        <button class="btn primary" data-action="again" data-autofocus>Try again</button>
+        <p class="lede">${t('You covered {percent}% of today&rsquo;s commute ({score} points). Everyone gets the same commute today, so you can try it again.', { percent: progress, score })}</p>
+        <button class="btn primary" data-action="again" data-autofocus>${t('Try again')}</button>
         <button class="btn" data-action="quit">${t('Menu')}</button>
       </div>`,
       { again: () => this.actions.playDaily(), quit: () => this.actions.quit() },

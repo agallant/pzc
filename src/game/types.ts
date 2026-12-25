@@ -1,3 +1,4 @@
+import type { ModifierId } from './modifiers';
 import type { PersonaId } from './personas';
 
 export interface Rect {
@@ -78,6 +79,8 @@ export type ThemeId = 'sakura' | 'hangang' | 'jade' | 'rhine' | 'fjord' | 'canal
 
 export interface Level {
   persona: PersonaId;
+  /** Today's twist, on daily commutes. */
+  modifier: ModifierId | null;
   /** Platform the player's train leaves from. */
   platform: number;
   signMode: SignMode | null;

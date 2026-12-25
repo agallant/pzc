@@ -1,8 +1,9 @@
 import { circleRectPush, clamp, pointInRect } from './geometry';
 import { BELT_SPEED } from './level';
+import { MODIFIERS } from './modifiers';
 import { PERSONAS, type Persona } from './personas';
 import { createRng, type Rng } from './rng';
-import type { Level, PickupSpec, Rect, ZombieKind } from './types';
+import type { Level, PickupSpec, Rect, Zone, ZombieKind } from './types';
 
 export const STEP = 1 / 60;
 export const MAX_HP = 3;
@@ -220,6 +221,16 @@ function surfaceAt(game: Game, x: number, y: number): 'stairs' | 'escalator' | n
   return null;
 }
 
+export function isOutdoors(z: Zone): boolean {
+  return z.floor === 'pavement' || z.floor === 'road';
+}
+
+function outdoors(game: Game, y: number): boolean {
+  // Streets and crossings span the full width, so only the height matters.
+  for (const z of game.level.zones) if (isOutdoors(z) && y >= z.y && y <= z.y + z.h) return true;
+  return false;
+}
+
 function stepLift(game: Game, dt: number): boolean {
   const p = game.player;
   const lift = game.level.lift;
@@ -268,7 +279,9 @@ function stepPlayer(game: Game, input: Input, dt: number): void {
   if (p.boost > 0) speed *= 1.25;
   if (p.exhausted) speed *= 0.6;
   const scale = moving ? Math.min(1, len) / len : 0;
-  const k = Math.min(1, dt * 12);
+  const twist = game.level.modifier;
+  const grip = twist && outdoors(game, p.y) ? MODIFIERS[twist].grip : 1;
+  const k = Math.min(1, dt * 12 * grip);
   p.vx += (input.dx * scale * speed - p.vx) * k;
   p.vy += (input.dy * scale * speed - p.vy) * k;
   p.x += p.vx * dt;

@@ -1,4 +1,5 @@
 import { circleRectPush } from './geometry';
+import { MODIFIERS, type Modifier, type ModifierId } from './modifiers';
 import { PERSONAS, type Persona, type PersonaId } from './personas';
 import { createRng, type Rng } from './rng';
 import type {
@@ -40,6 +41,7 @@ const WORDS: Record<ThemeId, Words> = {
 
 interface Ctx {
   persona: Persona;
+  modifier: Modifier | null;
   words: Words;
   platform: number;
   signMode: SignMode;
@@ -94,12 +96,18 @@ function freeSpot(ctx: Ctx, area: Rect, avoid: Rect[] = []): { x: number; y: num
   return null;
 }
 
+/** A head count, scaled up on a busy day. */
+function crowded(ctx: Ctx, count: number): number {
+  return Math.round(count * (ctx.modifier?.crowd ?? 1));
+}
+
 function spawnWanderers(ctx: Ctx, area: Rect, count: number, avoid: Rect[] = []): void {
   const { rng, diff } = ctx;
   const stopperP = Math.min(0.35, 0.16 + 0.02 * diff);
   const speedBoost = Math.min(0.5, diff * 0.03);
+  const target = crowded(ctx, count);
   let placed = 0;
-  while (placed < count) {
+  while (placed < target) {
     const spot = freeSpot(ctx, area, avoid);
     if (!spot) break;
     const roll = rng.next();
@@ -186,7 +194,7 @@ function buildCrossing(ctx: Ctx, yTop: number, yBot: number): void {
   ctx.decor.push({ kind: 'signal', x: 2.4, y: road.y - 0.9, w: 0.7, h: 0.7, index });
   ctx.decor.push({ kind: 'signal', x: 10.9, y: road.y + road.h + 0.2, w: 0.7, h: 0.7, index });
 
-  const waiters = Math.min(8, 3 + Math.floor(diff / 2));
+  const waiters = crowded(ctx, Math.min(8, 3 + Math.floor(diff / 2)));
   const crowd = (curbRect: Rect, dir: 1 | -1): void => {
     for (let i = 0; i < waiters; i++) {
       const near = dir === 1 ? road.y - 2.4 : road.y + road.h + 0.4;
@@ -262,7 +270,7 @@ function buildConcourse(ctx: Ctx, yTop: number, yBot: number): void {
     avoid.push({ x: 0, y: ly - 1.5, w: WORLD_W, h: 3 });
     if (i >= lanes) return;
     const dir = (i + (diff % 2)) % 2 === 0 ? 1 : -1;
-    const count = 3 + Math.min(3, Math.floor(diff / 3));
+    const count = crowded(ctx, 3 + Math.min(3, Math.floor(diff / 3)));
     const lane: Rect = { x: -2, y: ly - 0.7, w: WORLD_W + 4, h: 1.4 };
     const spacing = lane.w / count;
     for (let k = 0; k < count; k++) {
@@ -315,7 +323,7 @@ function buildPlatform(ctx: Ctx, yTop: number, yBot: number): Rect {
   // Queues stand in front of the other doors, heads down; the player's own door stays clearer.
   const queueAvoid: Rect[] = [];
   for (let i = 0; i < doors; i++) {
-    const n = i === goalDoor ? rng.int(0, 1) : Math.min(5, rng.int(2, 3) + Math.floor(diff / 5));
+    const n = i === goalDoor ? rng.int(0, 1) : crowded(ctx, Math.min(5, rng.int(2, 3) + Math.floor(diff / 5)));
     for (let k = 0; k < n; k++) {
       const side = i === goalDoor ? (rng.chance(0.5) ? -0.8 : 0.8) : rng.range(-0.3, 0.3);
       addZombie(ctx, {
@@ -328,7 +336,7 @@ function buildPlatform(ctx: Ctx, yTop: number, yBot: number): Rect {
         lane: { x: 0, y: yTop, w: WORLD_W, h: len },
       });
     }
-    queueAvoid.push({ x: doorX(i) - 1.2, y: yTop + TRAIN_H, w: 2.4, h: 6.5 });
+    queueAvoid.push({ x: doorX(i) - 1.2, y: yTop + TRAIN_H, w: 2.4, h: 6.5 * (ctx.modifier?.crowd ?? 1) });
   }
   spawnWanderers(
     ctx,
@@ -404,7 +412,7 @@ function buildFork(ctx: Ctx, yTop: number, yBot: number): void {
 }
 
 function buildTransit(ctx: Ctx, yTop: number, yBot: number): void {
-  const { rng, diff, words, persona } = ctx;
+  const { rng, diff, words, persona, modifier } = ctx;
   const len = yBot - yTop;
   const landing = 3.2;
   const hallTop = yTop + landing;
@@ -415,8 +423,9 @@ function buildTransit(ctx: Ctx, yTop: number, yBot: number): void {
   wall(ctx, 'building', WORLD_W - 1.4, yTop, 1.4, len);
 
   const stepFree = persona.stairsSpeed === 0;
-  const escWorking = !stepFree && !rng.chance(0.12);
-  const liftWorking = stepFree || !rng.chance(Math.min(0.3, 0.1 + 0.012 * diff));
+  const strike = modifier?.noEscalators ?? false;
+  const escWorking = !stepFree && !rng.chance(0.12) && !strike;
+  const liftWorking = stepFree || !rng.chance(Math.min(0.3, 0.1 + 0.012 * diff)) || strike;
   const stairs: Rect = { x: 1.4, y: hallTop, w: 5.4, h: hallLen };
   const esc: Rect = { x: 7.1, y: hallTop, w: 2.2, h: hallLen };
   ctx.zones.push({ floor: 'stairs', ...stairs });
@@ -456,7 +465,8 @@ function buildTransit(ctx: Ctx, yTop: number, yBot: number): void {
   spawnWanderers(ctx, { x: stairs.x + 0.5, y: hallTop + 1.5, w: stairs.w - 1.0, h: hallLen - 3 }, Math.round(hallLen * (0.09 + 0.006 * diff)));
   if (escWorking) {
     const blockerP = Math.min(0.35, 0.08 + 0.02 * diff);
-    for (let y = esc.y + 0.8; y < esc.y + esc.h - 0.4; y += 2.4) {
+    const gap = 2.4 / (ctx.modifier?.crowd ?? 1);
+    for (let y = esc.y + 0.8; y < esc.y + esc.h - 0.4; y += gap) {
       if (rng.chance(0.25)) continue;
       const blocker = rng.chance(blockerP);
       addZombie(ctx, {
@@ -500,7 +510,7 @@ function pickSignMode(number: number, rng: Rng): SignMode {
   return roll < 0.4 ? 'clear' : roll < 0.75 ? 'local' : 'missing';
 }
 
-export function generateLevel(number: number, seed: number): Level {
+export function generateLevel(number: number, seed: number, modifierId: ModifierId | null = null): Level {
   const rng = createRng(seed ^ Math.imul(number, 0x9e3779b1));
   const diff = number - 1;
   const personaId = pickPersona(number, rng);
@@ -508,8 +518,10 @@ export function generateLevel(number: number, seed: number): Level {
   const theme = rng.pick(THEMES);
   const plan = planSegments(number, rng);
   const height = plan.reduce((sum, s) => sum + s.len, 0);
+  const modifier = modifierId ? MODIFIERS[modifierId] : null;
   const ctx: Ctx = {
     persona,
+    modifier,
     words: WORDS[theme],
     platform: rng.int(1, 4),
     signMode: pickSignMode(number, rng),
@@ -556,9 +568,10 @@ export function generateLevel(number: number, seed: number): Level {
   const waits = ctx.crossings.length * 7;
   const extras = (plan.some((s) => s.kind === 'transit') ? 8 : 0) + (plan.some((s) => s.kind === 'fork') ? 6 : 0);
   const base = height / (persona.speed * 0.91) + 14 + waits + extras - Math.min(10, diff * 0.8);
-  const timeLimit = Math.ceil(base * (1 + persona.timeBonus));
+  const timeLimit = Math.ceil(base * (1 + persona.timeBonus + (modifier?.timeBonus ?? 0)));
   return {
     persona: personaId,
+    modifier: modifierId,
     platform: ctx.platform,
     signMode: plan.some((s) => s.kind === 'fork') ? ctx.signMode : null,
     lift: ctx.lift,

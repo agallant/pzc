@@ -1,5 +1,6 @@
 import { circleRectPush } from '../src/game/geometry';
 import { BELT_SPEED, generateLevel } from '../src/game/level';
+import type { ModifierId } from '../src/game/modifiers';
 import { createGame, signalState, step, STEP, ZOMBIE_R, type Game, type Input, type Zombie } from '../src/game/sim';
 import { PERSONAS } from '../src/game/personas';
 import type { Rect, Wall } from '../src/game/types';
@@ -82,8 +83,8 @@ function zombieAt(z: Zombie, t: number): { x: number; y: number } {
 }
 
 /** Plays one commute with a bot that follows the route, dodges zombies and waits for the green man. */
-export function playBot(number: number, seed: number, skill: BotSkill): Outcome {
-  const level = generateLevel(number, seed);
+export function playBot(number: number, seed: number, skill: BotSkill, modifier: ModifierId | null = null): Outcome {
+  const level = generateLevel(number, seed, modifier);
   const game = createGame(level);
   const stepFree = PERSONAS[level.persona].stairsSpeed === 0;
   const path = findPath(level, { lift: stepFree }) ?? [];

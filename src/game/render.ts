@@ -3,7 +3,7 @@ import { STICK_MAX } from '../platform/input';
 import { clamp } from './geometry';
 import { BELT_SPEED } from './level';
 import type { PersonaId } from './personas';
-import { CAR_H, CAR_W, signalState, ZOMBIE_R, type Game, type GameEvent, type Zombie } from './sim';
+import { CAR_H, CAR_W, isOutdoors, signalState, ZOMBIE_R, type Game, type GameEvent, type Zombie } from './sim';
 import type { Decor, Rect, ThemeId, Wall } from './types';
 
 interface Palette {
@@ -218,6 +218,7 @@ export function drawGame(
   ctx.clip();
 
   drawFloors(ctx, game, pal, x0, y0, x1, y1, time);
+  if (game.level.modifier === 'rain') drawPuddles(ctx, game, x0, y0, x1, y1);
   for (const d of game.level.decor) if (!OVERLAY.has(d.kind) && visible(d, x0, y0, x1, y1)) drawDecor(ctx, d, game, time);
   drawPickups(ctx, game, time, x0, y0, x1, y1);
   for (const wl of game.level.walls) if (visible(wl, x0, y0, x1, y1)) drawWall(ctx, wl, pal);
@@ -236,6 +237,8 @@ export function drawGame(
   for (const person of people) person.draw();
 
   for (const car of game.cars) drawCar(ctx, car.px + (car.x - car.px) * alpha, car.y, car.vx, CARS[car.hue % CARS.length] as string);
+
+  if (game.level.modifier === 'rain') drawRain(ctx, game, x0, y0, x1, y1, time);
 
   for (const part of fx.particles) {
     ctx.globalAlpha = 1 - part.age / part.life;
@@ -344,6 +347,50 @@ function drawFloors(ctx: CanvasRenderingContext2D, game: Game, pal: Palette, x0:
       }
     }
   }
+}
+
+/** The wet street, under everything that stands on it. */
+function drawPuddles(ctx: CanvasRenderingContext2D, game: Game, x0: number, y0: number, x1: number, y1: number): void {
+  for (const z of game.level.zones) {
+    if (!isOutdoors(z) || !visible(z, x0, y0, x1, y1)) continue;
+    const top = Math.max(z.y, y0);
+    const bot = Math.min(z.y + z.h, y1);
+    ctx.fillStyle = 'rgba(30,60,95,0.25)';
+    ctx.fillRect(z.x, top, z.w, bot - top);
+    ctx.fillStyle = 'rgba(190,220,245,0.3)';
+    for (let i = Math.floor(top / 5); i * 5 < bot; i++) {
+      const y = i * 5 + 2;
+      if (y - 0.5 < z.y || y + 0.5 > z.y + z.h) continue;
+      const x = 3 + ((Math.abs(Math.sin(i * 12.9898)) * 1000) % 1) * (z.w - 6);
+      ctx.beginPath();
+      ctx.ellipse(x, y, 0.9, 0.42, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
+/** Rain falling over the streets and crossings, never indoors. Left out with reduced motion: the puddles say enough. */
+function drawRain(ctx: CanvasRenderingContext2D, game: Game, x0: number, y0: number, x1: number, y1: number, time: number): void {
+  if (still) return;
+  ctx.strokeStyle = 'rgba(215,235,255,0.5)';
+  ctx.lineWidth = 0.04;
+  ctx.beginPath();
+  for (const z of game.level.zones) {
+    if (!isOutdoors(z) || !visible(z, x0, y0, x1, y1)) continue;
+    const top = Math.max(z.y, y0);
+    const bot = Math.min(z.y + z.h, y1);
+    // Each drop has a fixed column and falls through a five-unit cell, so nothing is stored between frames.
+    for (let i = 0; i < 26; i++) {
+      const x = (i * 0.618 * z.w) % z.w;
+      const fall = (time * 11 + i * 1.7) % 5;
+      for (let y = Math.floor(top / 5) * 5 + fall; y < bot; y += 5) {
+        if (y < top) continue;
+        ctx.moveTo(x, y);
+        ctx.lineTo(x - 0.1, Math.min(bot, y + 0.6));
+      }
+    }
+  }
+  ctx.stroke();
 }
 
 function drawWall(ctx: CanvasRenderingContext2D, wl: Wall, pal: Palette): void {

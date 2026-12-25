@@ -27,6 +27,13 @@ describe('weekly walk', () => {
     expect(currentWeek(w, at('2026-12-29'))).toMatchObject({ steps: 0, rewarded: false, passes: MAX_PASSES });
   });
 
+  it('counts a walk checked in on Monday for the week it started in', () => {
+    const sunday = addWeekSteps(freshWeek(), WEEKLY_GOAL - 100, at('2026-12-27'));
+    const w = addWeekSteps(sunday, 100, at('2026-12-27'));
+    expect(w).toMatchObject({ monday: '2026-12-21', rewarded: true, passes: 1 });
+    expect(currentWeek(w, at('2026-12-28'))).toMatchObject({ monday: '2026-12-28', steps: 0, rewarded: false, passes: 1 });
+  });
+
   it('cannot be earned twice by setting the clock back', () => {
     const w = addWeekSteps(freshWeek(), WEEKLY_GOAL, at('2026-12-22'));
     expect(addWeekSteps(w, WEEKLY_GOAL, at('2026-12-10')).passes).toBe(1);

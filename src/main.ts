@@ -219,12 +219,12 @@ const screens = new Screens(
   `${__BUILD_LABEL__} · ${__BUILD_SHA__}`,
 );
 
-/** Real steps count towards the caps, and towards this week's goal. */
-function creditSteps(steps: number): void {
+/** Real steps count towards the caps, and towards the goal of the week they were walked in. */
+function creditSteps(steps: number, walkedAt = new Date()): void {
   if (steps <= 0) return;
-  const { rewarded } = currentWeek(save.week);
+  const { rewarded } = currentWeek(save.week, walkedAt);
   save.stats.steps += steps;
-  save.week = addWeekSteps(save.week, steps);
+  save.week = addWeekSteps(save.week, steps, walkedAt);
   if (save.week.rewarded && !rewarded) {
     sfx.play('win');
     vibrate([120, 60, 120]);
@@ -631,6 +631,8 @@ async function doCheckIn(): Promise<void> {
   if (!walk || checkingIn) return;
   checkingIn = true;
   const before = walk.pure;
+  // A walk that starts on Sunday and is checked in on Monday belongs to Sunday's week.
+  const setOff = new Date(Math.min(walk.lock?.at ?? Date.now(), Date.now()));
   let outcome: Awaited<ReturnType<typeof checkIn>>;
   try {
     outcome = await checkIn(walk, save.gait);
@@ -638,7 +640,7 @@ async function doCheckIn(): Promise<void> {
     checkingIn = false;
   }
   if (outcome.stale) return;
-  creditSteps(walk.pure - before);
+  creditSteps(walk.pure - before, setOff);
   writeSave(save);
   if (outcome.credit.steps > 0) sfx.play(walk.pure >= walk.required ? 'win' : 'coffee');
   screens.checkInResult(walk, outcome, save);

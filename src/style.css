@@ -236,6 +236,7 @@ body {
 
 h1,
 h2 {
+  overflow-wrap: anywhere;
   margin: 0;
   line-height: 1.1;
 }
@@ -302,6 +303,7 @@ h2 {
 
 .row {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
 }
 .row > * {

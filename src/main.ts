@@ -12,6 +12,7 @@ import { recordAttempt, type Outcome } from './game/playlog';
 import { computeViewport, drawGame, Fx, updateCamera, type Camera, type Viewport } from './game/render';
 import { randomSeed } from './game/rng';
 import { createGame, MAX_HP, scoreResult, step, STEP, type Game, type GameEvent, type Result } from './game/sim';
+import { pickLanguage, setLanguage, t } from './i18n';
 import { Sfx } from './platform/audio';
 import { Controls } from './platform/input';
 import { exportSave, importSave, loadSave, resetSave, writeSave, type Save, type WalkRecord } from './platform/storage';
@@ -27,6 +28,9 @@ import { addWeekSteps, currentWeek, WEEKLY_GOAL } from './walk/week';
 import { beginLock, checkIn, noteVisibility } from './walk/lock';
 
 type Mode = 'menu' | 'briefing' | 'playing' | 'paused' | 'over' | 'walk';
+
+// Before anything is built, because the HUD and the screens take their text from it.
+setLanguage(pickLanguage(location.search, navigator.languages));
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const ctx = canvas.getContext('2d', { alpha: false }) as CanvasRenderingContext2D;
@@ -289,7 +293,11 @@ function beginPlaying(): void {
   mode = 'playing';
   controls.enabled = true;
   acc = 0;
-  hud.say(`Platform ${level.platform}, Car ${level.car}: find the ${save.settings.colorSafe ? 'blue' : 'green'} door${save.settings.oneHanded && game.persona.canSprint ? '. Double-tap and hold to run' : ''}`, 2.6);
+  const where = { platform: level.platform, car: level.car };
+  const door = save.settings.colorSafe
+    ? t('Platform {platform}, Car {car}: find the blue door', where)
+    : t('Platform {platform}, Car {car}: find the green door', where);
+  hud.say(save.settings.oneHanded && game.persona.canSprint ? `${door}. ${t('Double-tap and hold to run')}` : door, 2.6);
 }
 
 function resumePlaying(): void {
@@ -357,7 +365,7 @@ function onEvent(e: GameEvent): void {
       break;
     case 'coffee':
       sfx.play('coffee');
-      hud.say('Caffeinated! Faster and fully rested', 2);
+      hud.say(t('Caffeinated! Faster and fully rested'), 2);
       break;
     case 'ping':
       if (Math.hypot(e.x - game.player.x, e.y - game.player.y) < 7) sfx.play('ping', (e.x - game.player.x) / 6);
@@ -367,27 +375,27 @@ function onEvent(e: GameEvent): void {
       break;
     case 'trainLeft':
       sfx.play('trainLeft');
-      hud.say('You missed it! Next train in 25 seconds', 2.6);
+      hud.say(t('You missed it! Next train in 25 seconds'), 2.6);
       break;
     case 'announcement':
       sfx.play('announce');
-      hud.say('Platform change! Everyone but you is about to turn round', 2.8, true);
+      hud.say(t('Platform change! Everyone but you is about to turn round'), 2.8, true);
       break;
     case 'crowdTurns':
       sfx.play('ping');
       break;
     case 'exhausted':
-      hud.say('Out of breath!', 1.4);
+      hud.say(t('Out of breath!'), 1.4);
       break;
     case 'liftStart':
-      hud.say('Lift: doors closing...', 2.2);
+      hud.say(t('Lift: doors closing...'), 2.2);
       break;
     case 'liftEnd':
       sfx.play('lift');
       break;
     case 'wrongWay':
       sfx.play('wrong');
-      hud.say('Dead end! Wrong platform. Turn back', 2.8);
+      hud.say(t('Dead end! Wrong platform. Turn back'), 2.8);
       break;
     case 'won':
       sfx.play('win');

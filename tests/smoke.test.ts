@@ -247,6 +247,32 @@ describe.skipIf(!chrome && !process.env.CI)('the built app in a real browser', (
     await page.getByRole('button', { name: 'Weekly walk · 0/2000' }).waitFor();
   }, 30_000);
 
+  it('has every core screen ready for translation, with room for longer words', async () => {
+    await page.goto(`${url}?lang=pseudo`);
+    const check = async (allowed: RegExp): Promise<void> => {
+      const { left, overflow } = await page.evaluate(() => {
+        const screen = document.querySelector<HTMLElement>('#screen');
+        return { left: (screen?.textContent ?? '').replace(/\u27e6[^\u27e7]*\u27e7/g, ''), overflow: (screen?.scrollWidth ?? 0) - (screen?.clientWidth ?? 0) };
+      });
+      expect(left.replace(allowed, '')).not.toMatch(/[a-z]/i);
+      expect(overflow).toBeLessThanOrEqual(0);
+    };
+    const action = (name: string): Promise<void> => page.locator(`[data-action="${name}"]`).tap();
+    await check(/Phone Zombies Commute/);
+    await action('settings');
+    await check(/^$/);
+    await action('back');
+    await action('how');
+    await check(/^$/);
+    await action('back');
+    await action('play');
+    // Station names are made up and stay as they are.
+    await check(/[A-Z][a-z]+ [A-Z][a-z]+\s+→\s+[A-Z][a-z]+ [A-Z][a-z]+/);
+    await action('go');
+    await page.keyboard.press('Escape');
+    await check(/^$/);
+  }, 30_000);
+
   it('measures the walking pace from motion events', async () => {
     await page.context().grantPermissions(['accelerometer', 'gyroscope']);
     await tap('Settings');

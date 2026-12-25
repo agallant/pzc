@@ -130,6 +130,41 @@ describe.skipIf(!chrome && !process.env.CI)('the built app in a real browser', (
     await heading(/Phone Zombies/);
   }, 30_000);
 
+  it('keeps a challenge for after a locked walk', async () => {
+    const lockAndLoad = async (hash: string): Promise<void> => {
+      await page.evaluate((link) => {
+        const lock = { at: Date.now() - 1000, hiddenAt: null, hiddenMs: 0, locate: false, fix: null };
+        localStorage.setItem('pzc:save:v1', JSON.stringify({ walk: { required: 200, pure: 0, zombie: 0, level: 3, seed: 7, score: 10, lock } }));
+        history.replaceState(null, '', `/${link}`);
+      }, hash);
+      await page.reload();
+    };
+    // Opened from cold with a walk under way.
+    await lockAndLoad('#beat=1.4.abc.none.1234');
+    await heading('Lock it and go');
+    await page.getByText(/challenge will be waiting/).waitFor();
+    await tap('Cancel this walk');
+    await heading('A friend dares you');
+    await tap('Not now');
+    // The walk itself is still there.
+    await page.getByRole('button', { name: /Walk to continue/ }).waitFor();
+    // Tapped while the walk screen is already showing, then the app is left and opened again.
+    await lockAndLoad('');
+    await heading('Lock it and go');
+    expect(await page.getByText(/challenge will be waiting/).count()).toBe(0);
+    await page.evaluate(() => {
+      location.hash = '#beat=1.5.abc.none.777';
+    });
+    await page.getByText(/challenge will be waiting/).waitFor();
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await heading('Lock it and go');
+    await tap('Check in');
+    await page.getByText('Checked in').waitFor();
+    await page.reload();
+    await heading('A friend dares you');
+    await page.getByText('777').waitFor();
+  }, 30_000);
+
   it('measures the walking pace from motion events', async () => {
     await page.context().grantPermissions(['accelerometer', 'gyroscope']);
     await tap('Settings');

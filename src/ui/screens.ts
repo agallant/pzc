@@ -396,7 +396,7 @@ export class Screens {
     );
   }
 
-  lockWaiting(walk: WalkRecord): void {
+  lockWaiting(walk: WalkRecord, challengeWaiting = false): void {
     const lock = walk.lock;
     const away = lock ? Math.round((lock.hiddenMs + (lock.hiddenAt !== null ? Date.now() - lock.hiddenAt : 0)) / 60000) : 0;
     this.show(
@@ -409,6 +409,7 @@ export class Screens {
             : 'Lock your phone, put it away, and go for a walk. Open the app again when you want to check in.'
         }</p>
         <p class="muted">${walk.pure}/${walk.required} steps so far${lock?.locate ? ' &middot; location check on' : ''}</p>
+        ${challengeWaiting ? '<p class="tip">Your friend&rsquo;s challenge will be waiting at the menu after this walk.</p>' : ''}
         <button class="btn primary" data-action="checkin" data-autofocus>Check in</button>
         <button class="btn" data-action="cancel">Cancel this walk</button>
       </div>`,

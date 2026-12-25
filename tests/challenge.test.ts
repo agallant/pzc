@@ -7,6 +7,7 @@ describe('challenge links', () => {
     for (const c of [
       { level: 7, seed: 0xffffffff, modifier: 'rain' as const, score: 2310 },
       { level: 1, seed: 0, modifier: null, score: 0 },
+      { level: 201, seed: 5, modifier: null, score: 900 },
     ]) {
       expect(parseChallenge(challengeHash(c))).toEqual({ ...c, sameCity: true });
     }
@@ -18,7 +19,7 @@ describe('challenge links', () => {
   });
 
   it('reject anything mangled or out of range', () => {
-    for (const bad of ['', '#', '#beat=', '#beat=1.2.3', '#beat=1.0.a.none.5', '#beat=1.999.a.none.5', '#beat=1.5.zzzzzzz.none.5', '#beat=1.5.a.snow.5', '#beat=1.5.a.none.9999999', '#beat=1.5.a.none.<b>', '#beat=1.5.a.none.5.6']) {
+    for (const bad of ['', '#', '#beat=', '#beat=1.2.3', '#beat=1.0.a.none.5', '#beat=1.1000.a.none.5', '#beat=1.5.zzzzzzz.none.5', '#beat=1.5.a.snow.5', '#beat=1.5.a.none.9999999', '#beat=1.5.a.none.<b>', '#beat=1.5.a.none.5.6']) {
       expect(parseChallenge(bad), bad).toBeNull();
     }
   });

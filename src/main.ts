@@ -13,7 +13,7 @@ import { randomSeed } from './game/rng';
 import { createGame, MAX_HP, scoreResult, step, STEP, type Game, type GameEvent, type Result } from './game/sim';
 import { Sfx } from './platform/audio';
 import { Controls } from './platform/input';
-import { exportSave, importSave, loadSave, resetSave, writeSave, type Save } from './platform/storage';
+import { exportSave, importSave, loadSave, resetSave, writeSave, type Save, type WalkRecord } from './platform/storage';
 import { Hud } from './ui/hud';
 import { Screens } from './ui/screens';
 import { shareCard } from './ui/shareCard';
@@ -120,6 +120,7 @@ const screens = new Screens(
       save.walk.lock = null;
       writeSave(save);
       screens.continueScreen(save.walk, save.run);
+      openChallengeLink();
     },
     finishWalk,
     giveUp,
@@ -207,7 +208,7 @@ function toMenu(): void {
   if (save.walk && lock) {
     noteVisibility(lock, document.hidden);
     writeSave(save);
-    screens.lockWaiting(save.walk);
+    showLock(save.walk);
     return;
   }
   screens.menu(save, updateReady);
@@ -272,8 +273,8 @@ document.addEventListener('visibilitychange', () => {
   if (save.walk && lock) {
     noteVisibility(lock, document.hidden);
     writeSave(save);
-    // Only over the menu: a friend's challenge can be in play while a locked walk waits for its check-in.
-    if (!document.hidden && mode === 'menu') screens.lockWaiting(save.walk);
+    // Only over the menu, never over a commute.
+    if (!document.hidden && mode === 'menu') showLock(save.walk);
   }
 });
 // iOS can drop a backgrounded page without warning: record that the screen went away.
@@ -456,10 +457,19 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
+function showLock(walk: WalkRecord): void {
+  screens.lockWaiting(walk, parseChallenge(location.hash) !== null);
+}
+
 /** Offers the commute in the page address, if there is one, and clears it so a reload does not offer it again. */
 function openChallengeLink(): void {
   const found = parseChallenge(location.hash);
   if (!found || mode !== 'menu') return;
+  // A locked walk comes first: until its check-in is over, the link stays in the address.
+  if (save.walk?.lock) {
+    showLock(save.walk);
+    return;
+  }
   history.replaceState(null, '', location.pathname + location.search);
   screens.challenge(found);
 }
@@ -564,7 +574,7 @@ async function walkLock(withLocation: boolean): Promise<void> {
   writeSave(save);
   // The player may have cancelled, given up or started walking while the location request was pending.
   if (!current || save.walk !== walk || !walk.lock || mode !== 'menu') return;
-  screens.lockWaiting(walk);
+  showLock(walk);
 }
 
 let checkingIn = false;

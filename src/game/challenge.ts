@@ -12,7 +12,8 @@ export interface Challenge {
 }
 
 const PREFIX = '#beat=';
-const MAX_LEVEL = 200;
+/** The most the link has room for, and far beyond where anyone gets. */
+const MAX_LEVEL = 999;
 const MAX_SCORE = 1_000_000;
 
 /** The part of a link after the page address. It is a URL fragment, which browsers never send to the server. */

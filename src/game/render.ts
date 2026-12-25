@@ -3,7 +3,7 @@ import { STICK_MAX } from '../platform/input';
 import { clamp } from './geometry';
 import { BELT_SPEED } from './level';
 import type { PersonaId } from './personas';
-import { CAR_H, CAR_W, isOutdoors, signalState, ZOMBIE_R, type Game, type GameEvent, type Zombie } from './sim';
+import { CAR_H, CAR_W, DANCE_BEAT, isOutdoors, signalState, ZOMBIE_R, type Game, type GameEvent, type Zombie } from './sim';
 import type { Decor, Rect, ThemeId, Wall } from './types';
 
 interface Palette {
@@ -739,9 +739,59 @@ function glowGradient(ctx: CanvasRenderingContext2D, step: number): CanvasGradie
   return g;
 }
 
+function drawPram(ctx: CanvasRenderingContext2D, hood: string): void {
+  ctx.fillStyle = 'rgba(0,0,0,0.22)';
+  ctx.fillRect(0.12, -0.3, 0.68, 0.72);
+  ctx.fillStyle = '#23272e';
+  for (const wx of [0.12, 0.6]) for (const wy of [-0.42, 0.32]) ctx.fillRect(wx, wy, 0.18, 0.1);
+  ctx.fillStyle = '#e9edf2';
+  ctx.fillRect(0.08, -0.33, 0.68, 0.66);
+  ctx.fillStyle = hood;
+  ctx.beginPath();
+  ctx.arc(0.42, 0, 0.33, -Math.PI / 2, Math.PI / 2);
+  ctx.fill();
+}
+
+/** A headband, two ear cups, and a note overhead so the zigzag can be seen coming. */
+function drawHeadphones(ctx: CanvasRenderingContext2D, x: number, y: number, heading: number, time: number, id: number): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(heading);
+  ctx.strokeStyle = '#ff4fa3';
+  ctx.lineWidth = 0.09;
+  ctx.beginPath();
+  ctx.moveTo(0.05, -0.2);
+  ctx.lineTo(0.05, 0.2);
+  ctx.stroke();
+  ctx.fillStyle = '#ff4fa3';
+  ctx.fillRect(-0.06, -0.3, 0.22, 0.13);
+  ctx.fillRect(-0.06, 0.17, 0.22, 0.13);
+  ctx.restore();
+  ctx.font = '800 0.6px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineWidth = 0.1;
+  ctx.strokeStyle = '#ffffff';
+  const ny = y - 0.8 - (still ? 0 : 0.08 * Math.sin((time * 2 * Math.PI) / DANCE_BEAT + id));
+  ctx.strokeText('\u266a', x, ny);
+  ctx.fillStyle = '#b01e6b';
+  ctx.fillText('\u266a', x, ny);
+}
+
 function drawZombie(ctx: CanvasRenderingContext2D, z: Zombie, alpha: number, time: number): void {
-  const x = z.px + (z.x - z.px) * alpha;
-  const y = z.py + (z.y - z.py) * alpha;
+  let x = z.px + (z.x - z.px) * alpha;
+  let y = z.py + (z.y - z.py) * alpha;
+  if (z.kind === 'pram') {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(z.heading);
+    ctx.translate(-0.12, 0);
+    drawPram(ctx, COATS[(z.skin + 3) % COATS.length] as string);
+    ctx.restore();
+    // The parent walks behind it, phone propped over the hood.
+    x -= Math.cos(z.heading) * 0.3;
+    y -= Math.sin(z.heading) * 0.3;
+  }
   const moving = z.state === 'walk' || z.state === 'cross' || z.state === 'ping';
   const gait = time * z.speed * 5 + z.id;
   person(ctx, x, y, z.heading, ZOMBIE_R, COATS[z.skin % COATS.length] as string, SKINS[(z.skin + 2) % SKINS.length] as string, gait, moving);
@@ -768,6 +818,7 @@ function drawZombie(ctx: CanvasRenderingContext2D, z: Zombie, alpha: number, tim
   ctx.fillStyle = z.flash > 0.2 ? '#ffffff' : '#7fe1ff';
   ctx.fillRect(ZOMBIE_R * 1.46, -ZOMBIE_R * 0.24, ZOMBIE_R * 0.58, ZOMBIE_R * 0.48);
   ctx.restore();
+  if (z.kind === 'dancer') drawHeadphones(ctx, x, y, z.heading, time, z.id);
   if (z.state === 'ping') {
     ctx.fillStyle = '#ff4d4d';
     ctx.beginPath();

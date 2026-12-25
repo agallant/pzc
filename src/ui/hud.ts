@@ -1,5 +1,6 @@
 import { MAX_HP, type Game } from '../game/sim';
 import type { Persona } from '../game/personas';
+import { Toast } from './toast';
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text = ''): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -29,7 +30,7 @@ export class Hud {
   private progressFill = el('div', 'progress-fill');
   private toast = el('div', 'toast');
   private last: Record<string, string> = {};
-  private toastTimer = 0;
+  private readonly messages = new Toast();
 
   constructor(root: HTMLElement) {
     this.root = root;
@@ -88,10 +89,8 @@ export class Hud {
     this.set('prog', String(prog), () => {
       this.progressFill.style.height = `${Math.max(0, Math.min(100, prog))}%`;
     });
-    if (this.toastTimer > 0) {
-      this.toastTimer -= dt;
-      if (this.toastTimer <= 0) this.toast.classList.remove('show');
-    }
+    this.messages.tick(dt);
+    this.showMessage();
   }
 
   configure(persona: Persona): void {
@@ -99,15 +98,22 @@ export class Hud {
     this.stamina.style.width = `min(${persona.staminaMax * 1.5}px, 34vw)`;
   }
 
-  say(text: string, seconds = 1.8): void {
-    this.toast.textContent = text;
-    this.toast.classList.add('show');
-    this.toastTimer = seconds;
+  /** Show a message. An urgent one is not replaced until its time is up. */
+  say(text: string, seconds = 1.8, urgent = false): void {
+    this.messages.say(text, seconds, urgent);
+    this.showMessage();
+  }
+
+  private showMessage(): void {
+    const text = this.messages.text;
+    // The old text stays while it fades out.
+    if (text !== null && this.toast.textContent !== text) this.toast.textContent = text;
+    this.toast.classList.toggle('show', text !== null);
   }
 
   reset(): void {
     this.last = {};
-    this.toast.classList.remove('show');
-    this.toastTimer = 0;
+    this.messages.clear();
+    this.showMessage();
   }
 }

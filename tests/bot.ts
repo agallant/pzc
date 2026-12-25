@@ -1,7 +1,7 @@
 import { circleRectPush } from '../src/game/geometry';
 import { BELT_SPEED, generateLevel } from '../src/game/level';
 import type { ModifierId } from '../src/game/modifiers';
-import { createGame, signalState, step, STEP, ZOMBIE_R, type Game, type Input, type Zombie } from '../src/game/sim';
+import { createGame, signalState, step, STEP, type Game, type Input, type Zombie } from '../src/game/sim';
 import { PERSONAS } from '../src/game/personas';
 import type { Rect, Wall } from '../src/game/types';
 import { findPath } from './helpers';
@@ -166,7 +166,7 @@ function decide(game: Game, path: { x: number; y: number }[], from: number, grid
       const y = p.y + Math.sin(theta) * travel(t);
       for (const z of near) {
         const zp = zombieAt(z, t);
-        const gap = Math.hypot(x - zp.x, y - zp.y) - ZOMBIE_R - p.r;
+        const gap = Math.hypot(x - zp.x, y - zp.y) - z.r - p.r;
         if (gap < margin) cost += ((margin - gap) / margin) ** 2 * 30;
       }
       for (const w of wallsAt(grid, x, y)) {
@@ -177,15 +177,13 @@ function decide(game: Game, path: { x: number; y: number }[], from: number, grid
     const fy = p.y + Math.sin(theta) * travel(skill.horizon);
     return cost + Math.hypot(target.x - fx, target.y - fy) * 0.6;
   };
-  // At a red light it may shuffle about to dodge, but not step into the road.
-  const roadCost = (theta: number): number => (hold && Math.sin(theta) < 0 ? 200 : 0);
   let stillCost = Infinity;
   if (hold) {
     stillCost = 0;
     for (const t of steps) {
       for (const z of near) {
         const zp = zombieAt(z, t);
-        const gap = Math.hypot(p.x - zp.x, p.y - zp.y) - ZOMBIE_R - p.r;
+        const gap = Math.hypot(p.x - zp.x, p.y - zp.y) - z.r - p.r;
         if (gap < margin) stillCost += ((margin - gap) / margin) ** 2 * 30;
       }
     }
@@ -193,9 +191,11 @@ function decide(game: Game, path: { x: number; y: number }[], from: number, grid
   }
   for (let k = -8; k <= 8; k++) {
     const theta = base + (k * Math.PI) / 12;
+    // At a red light it may shuffle about to dodge, but not step into the road.
+    if (hold && Math.sin(theta) < 0) continue;
     // Keep the heading it already had unless something clearly better turns up, so it does not dither.
     const keep = memory.heading === null ? 0 : Math.abs(Math.atan2(Math.sin(theta - memory.heading), Math.cos(theta - memory.heading))) * 0.6;
-    const cost = headingCost(theta) + Math.abs(k) * 0.08 + keep + roadCost(theta);
+    const cost = headingCost(theta) + Math.abs(k) * 0.08 + keep;
     if (cost < bestCost) {
       bestCost = cost;
       best = theta;
@@ -203,9 +203,10 @@ function decide(game: Game, path: { x: number; y: number }[], from: number, grid
   }
   const standStill = stillCost <= bestCost;
   memory.heading = standStill ? memory.heading : best;
+  const chosen = best;
   best += (rand() - 0.5) * 2 * skill.jitter;
-  // Steering error must not nudge it into the road at a red light either.
-  if (hold && Math.sin(best) < 0) best = Math.atan2(-Math.sin(best), Math.cos(best));
+  // Steering error must not nudge it into the road at a red light either: then it takes the heading it scored.
+  if (hold && Math.sin(best) < 0) best = chosen;
   const remaining = Math.max(0, p.y - goal.y);
   const hurry = game.timeLeft < remaining / (game.persona.speed * 0.85);
   return {

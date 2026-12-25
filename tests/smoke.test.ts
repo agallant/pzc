@@ -130,6 +130,14 @@ describe.skipIf(!chrome && !process.env.CI)('the built app in a real browser', (
     await heading(/Phone Zombies/);
   }, 30_000);
 
+  it('says what is new on a commute, whoever you are playing as', async () => {
+    // Commute 7, the first with prams, as a wheelchair user.
+    await page.goto(`${url}#beat=2.7.f.none.500`);
+    await tap('Beat it');
+    await page.getByText('Today you are:').waitFor();
+    expect(await page.locator('.card .tip').allTextContents()).toEqual([expect.stringMatching(/step-free/), expect.stringMatching(/^Prams are slow/)]);
+  }, 30_000);
+
   it('keeps a challenge for after a locked walk', async () => {
     const lockAndLoad = async (hash: string): Promise<void> => {
       await page.evaluate((link) => {

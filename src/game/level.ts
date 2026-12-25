@@ -3,14 +3,18 @@ import { MODIFIERS, type Modifier, type ModifierId } from './modifiers';
 import { PERSONAS, type Persona, type PersonaId } from './personas';
 import { createRng, type Rng } from './rng';
 import type {
-  Decor, LiftSpec, Level, PickupSpec, Rect, SignMode, ThemeId, Wall, WallKind, Zone, ZombieKind, ZombieSpec,
+  Announcement, Decor, LiftSpec, Level, PickupSpec, Rect, SignMode, ThemeId, Wall, WallKind, Zone, ZombieKind, ZombieSpec,
 } from './types';
 
 /** Bump whenever the same number and seed stop giving the same commute, so old challenge links can say so. */
-export const LEVEL_VERSION = 1;
+export const LEVEL_VERSION = 2;
 
 export const WORLD_W = 14;
 const START_CLEAR = 8;
+/** First commutes on which each of these can turn up, so there is something new to learn after the basics. */
+export const PRAMS_FROM = 7;
+export const DANCERS_FROM = 9;
+export const ANNOUNCEMENTS_FROM = 10;
 const TRAIN_H = 4;
 export const THEMES: ThemeId[] = ['sakura', 'hangang', 'jade', 'rhine', 'fjord', 'canal'];
 
@@ -58,6 +62,7 @@ interface Ctx {
   zombies: ZombieSpec[];
   pickups: PickupSpec[];
   crossings: Level['crossings'];
+  announcement: Announcement | null;
   height: number;
 }
 
@@ -104,7 +109,7 @@ function crowded(ctx: Ctx, count: number): number {
   return Math.round(count * (ctx.modifier?.crowd ?? 1));
 }
 
-function spawnWanderers(ctx: Ctx, area: Rect, count: number, avoid: Rect[] = []): void {
+function spawnWanderers(ctx: Ctx, area: Rect, count: number, avoid: Rect[] = [], onStairs = false): void {
   const { rng, diff } = ctx;
   const stopperP = Math.min(0.35, 0.16 + 0.02 * diff);
   const speedBoost = Math.min(0.5, diff * 0.03);
@@ -133,6 +138,13 @@ function spawnWanderers(ctx: Ctx, area: Rect, count: number, avoid: Rect[] = [])
     if (roll > 0.8) heading = Math.PI / 2 + rng.range(-0.5, 0.5);
     else if (roll > 0.62) heading = rng.chance(0.5) ? 0 : Math.PI;
     else heading = -Math.PI / 2 + rng.range(-0.9, 0.9);
+    // They take the place of ordinary shufflers, so the crowd changes but does not grow.
+    if (kind === 'shuffler' && diff + 1 >= DANCERS_FROM && rng.chance(0.16)) kind = 'dancer';
+    if (kind === 'shuffler' && diff + 1 >= PRAMS_FROM && !onStairs && rng.chance(0.16)) {
+      addZombie(ctx, { kind: 'pram', x: spot.x, y: spot.y, heading, speed: rng.range(0.7, 1.0) + speedBoost * 0.5, weave: 0.2, lane });
+      placed++;
+      continue;
+    }
     addZombie(ctx, {
       kind,
       x: spot.x,
@@ -288,6 +300,7 @@ function buildConcourse(ctx: Ctx, yTop: number, yBot: number): void {
       });
     }
   });
+  if (diff + 1 >= ANNOUNCEMENTS_FROM && rng.chance(0.6)) ctx.announcement = { hall: { x: 0, y: yTop, w: WORLD_W, h: len } };
   avoid.push({ x: 0, y: gateY - 1, w: WORLD_W, h: 3 });
   spawnWanderers(ctx, { x: 1.6, y: yTop + 6, w: WORLD_W - 3.2, h: len - 7 }, Math.round(len * (0.06 + 0.004 * diff)), avoid);
   coinTrail(ctx, yTop, yBot);
@@ -465,7 +478,7 @@ function buildTransit(ctx: Ctx, yTop: number, yBot: number): void {
   sign(10.4, 2.2, `Lift  ${words.lift}`);
 
   // Commuters on the stairs, and riders standing on the escalator: right side stands, left side walks.
-  spawnWanderers(ctx, { x: stairs.x + 0.5, y: hallTop + 1.5, w: stairs.w - 1.0, h: hallLen - 3 }, Math.round(hallLen * (0.09 + 0.006 * diff)));
+  spawnWanderers(ctx, { x: stairs.x + 0.5, y: hallTop + 1.5, w: stairs.w - 1.0, h: hallLen - 3 }, Math.round(hallLen * (0.09 + 0.006 * diff)), [], true);
   if (escWorking) {
     const blockerP = Math.min(0.35, 0.08 + 0.02 * diff);
     const gap = 2.4 / (ctx.modifier?.crowd ?? 1);
@@ -538,6 +551,7 @@ export function generateLevel(number: number, seed: number, modifierId: Modifier
     zombies: [],
     pickups: [],
     crossings: [],
+    announcement: null,
     height,
   };
 
@@ -596,5 +610,6 @@ export function generateLevel(number: number, seed: number, modifierId: Modifier
     zombies: ctx.zombies,
     pickups: ctx.pickups,
     crossings: ctx.crossings,
+    announcement: ctx.announcement,
   };
 }

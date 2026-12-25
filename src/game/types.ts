@@ -39,7 +39,7 @@ export interface Decor extends Rect {
   index?: number;
 }
 
-export type ZombieKind = 'shuffler' | 'stopper' | 'streamer' | 'waiter' | 'queue' | 'rider';
+export type ZombieKind = 'shuffler' | 'stopper' | 'streamer' | 'waiter' | 'queue' | 'rider' | 'pram' | 'dancer';
 export interface ZombieSpec {
   kind: ZombieKind;
   x: number;
@@ -75,6 +75,12 @@ export interface LiftSpec {
   working: boolean;
 }
 
+/** A loudspeaker message that turns the station hall's crowd round, once, when the player gets there. */
+export interface Announcement {
+  /** The hall it can be heard in. It plays when the player comes in from the south. */
+  hall: Rect;
+}
+
 export type ThemeId = 'sakura' | 'hangang' | 'jade' | 'rhine' | 'fjord' | 'canal';
 
 export interface Level {
@@ -105,4 +111,5 @@ export interface Level {
   zombies: ZombieSpec[];
   pickups: PickupSpec[];
   crossings: Crossing[];
+  announcement: Announcement | null;
 }

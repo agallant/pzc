@@ -42,7 +42,7 @@ describe('daily twists', () => {
       const n: Record<string, number> = {};
       for (let seed = 1; seed <= 270; seed++) {
         for (const z of generateLevel(4 + (seed % 9), seed, id).zombies) {
-          const group = z.kind === 'shuffler' || z.kind === 'stopper' ? 'walking' : z.kind;
+          const group = ['shuffler', 'stopper', 'pram', 'dancer'].includes(z.kind) ? 'walking' : z.kind;
           n[group] = (n[group] ?? 0) + 1;
         }
       }

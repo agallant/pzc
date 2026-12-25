@@ -4,6 +4,7 @@ import { MODIFIERS } from '../game/modifiers';
 import { OUTFITS, isUnlocked } from '../game/outfits';
 import { PERSONAS } from '../game/personas';
 import { playtestReport, summarize } from '../game/playlog';
+import { ANNOUNCEMENTS_FROM, DANCERS_FROM, PRAMS_FROM } from '../game/level';
 import type { Level } from '../game/types';
 import type { Result } from '../game/sim';
 import type { Run, Save, Settings, WalkRecord } from '../platform/storage';
@@ -78,7 +79,23 @@ const TIPS = [
   'Grab the coffee for a speed boost and a full tank.',
   'Stairs are slow and tiring. Escalators are fast, until someone stands on the left. The lift is slow but sure, if it works.',
   'Signs point the way to your platform. Some are in the local language only, and some are missing. A coloured line on the floor may help.',
+  'Prams are slow, but they take up twice the room. Go round early.',
+  'Anyone in pink headphones zigzags to the beat, one step each way. Learn the rhythm.',
+  'When the loudspeaker chimes, the whole hall is about to turn round. Your platform has not changed.',
 ];
+
+/** What is new on this commute, if anything. Shown whoever you are playing as. */
+const NEWCOMER_TIPS: Record<number, string | undefined> = {
+  [PRAMS_FROM]: TIPS[8],
+  [DANCERS_FROM]: TIPS[9],
+  [ANNOUNCEMENTS_FROM]: TIPS[10],
+};
+
+function tipsFor(level: Level): string[] {
+  const newcomer = NEWCOMER_TIPS[level.number];
+  if (!newcomer) return [tipFor(level)];
+  return level.persona === 'commuter' ? [newcomer] : [PERSONAS[level.persona].blurb, newcomer];
+}
 
 function tipFor(level: Level): string {
   if (level.persona !== 'commuter') return PERSONAS[level.persona].blurb;
@@ -240,7 +257,6 @@ export class Screens {
   }
 
   briefing(level: Level): void {
-    const tip = tipFor(level);
     const persona = PERSONAS[level.persona];
     const twist = level.modifier ? MODIFIERS[level.modifier] : null;
     const who = level.persona === 'commuter' ? '' : `<p class="persona"><b>Today you are:</b> ${esc(persona.name)}</p>`;
@@ -251,7 +267,7 @@ export class Screens {
         <p class="lede">Your train leaves from <b>Platform ${level.platform}</b>, <b>Car ${level.car}</b>. The doors close in <b>${level.timeLimit} seconds</b>.</p>
         ${twist ? `<p class="persona"><b>${esc(twist.name)}:</b> ${esc(twist.blurb)}</p>` : ''}
         ${who}
-        <p class="tip">${esc(tip)}</p>
+        ${tipsFor(level).map((tip) => `<p class="tip">${esc(tip)}</p>`).join('')}
         <button class="btn primary" data-action="go" data-autofocus>Go!</button>
       </div>`,
       { go: () => this.actions.resume() },

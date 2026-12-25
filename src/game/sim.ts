@@ -12,6 +12,12 @@ const SPRINT_FACTOR = 1.6;
 const LIFT_WAIT = 1.2;
 const LIFT_RIDE = 2.4;
 export const ZOMBIE_R = 0.38;
+/** A pram and the parent behind it need more room. */
+export const PRAM_R = 0.6;
+/** Seconds between a dancer's steps to one side and then the other. */
+export const DANCE_BEAT = 0.7;
+/** Seconds from the loudspeaker's chime to the crowd turning round. */
+export const ANNOUNCE_WARNING = 2.5;
 const NEAR_GAP = 0.5;
 export const CAR_W = 3.2;
 export const CAR_H = 1.7;
@@ -35,6 +41,8 @@ export type GameEvent =
   | { type: 'liftEnd' }
   | { type: 'wrongWay' }
   | { type: 'trainLeft' }
+  | { type: 'announcement' }
+  | { type: 'crowdTurns' }
   | { type: 'won' }
   | { type: 'dead' };
 
@@ -64,6 +72,7 @@ export type ZombieState = 'walk' | 'ping' | 'stop' | 'wait' | 'cross' | 'stand';
 export interface Zombie {
   id: number;
   kind: ZombieKind;
+  r: number;
   x: number;
   y: number;
   px: number;
@@ -77,6 +86,8 @@ export interface Zombie {
   lane: Rect;
   skin: number;
   nearCooldown: number;
+  /** Which way a dancer last stepped. */
+  side: 1 | -1;
   /** 0..1 glow of an incoming notification. */
   flash: number;
 }
@@ -123,6 +134,8 @@ export interface Game {
   combo: number;
   comboTimer: number;
   bestY: number;
+  /** Seconds until the crowd acts on the announcement; null before it plays, 0 once it is over. */
+  announceIn: number | null;
   /** Events produced since the last drain; the UI reads and clears them. */
   events: GameEvent[];
 }
@@ -132,6 +145,7 @@ export function createGame(level: Level): Game {
   const zombies: Zombie[] = level.zombies.map((s, id) => ({
     id,
     kind: s.kind,
+    r: s.kind === 'pram' ? PRAM_R : ZOMBIE_R,
     x: s.x,
     y: s.y,
     px: s.x,
@@ -141,10 +155,11 @@ export function createGame(level: Level): Game {
     weave: s.weave,
     turn: 0,
     state: s.kind === 'waiter' ? 'wait' : s.kind === 'queue' || s.kind === 'rider' ? 'stand' : 'walk',
-    timer: s.kind === 'stopper' ? rng.range(1, 3) : 0,
+    timer: s.kind === 'stopper' ? rng.range(1, 3) : s.kind === 'dancer' ? rng.range(0, DANCE_BEAT) : 0,
     lane: s.lane,
     skin: s.skin,
     nearCooldown: 0,
+    side: 1,
     flash: 0,
   }));
   const carLanes: CarLane[] = [];
@@ -178,6 +193,7 @@ export function createGame(level: Level): Game {
     combo: 0,
     comboTimer: 0,
     bestY: y,
+    announceIn: null,
     events: [],
   };
 }
@@ -391,6 +407,15 @@ function stepZombie(game: Game, z: Zombie, dt: number): void {
       if (z.state === 'stop') return;
       break;
     }
+    case 'dancer':
+      // Headphones on, lost in the music: a regular zigzag, one step each way on the beat.
+      z.timer += dt;
+      if (z.timer >= DANCE_BEAT) {
+        z.timer -= DANCE_BEAT;
+        z.side = z.side === 1 ? -1 : 1;
+        z.heading += z.side * 1.5;
+      }
+      break;
     default:
       break;
   }
@@ -401,7 +426,7 @@ function stepZombie(game: Game, z: Zombie, dt: number): void {
   z.heading += z.turn * dt;
   z.x += Math.cos(z.heading) * z.speed * dt;
   z.y += Math.sin(z.heading) * z.speed * dt;
-  const { nx, ny } = collide(z, ZOMBIE_R, game);
+  const { nx, ny } = collide(z, z.r, game);
   let vx = Math.cos(z.heading);
   let vy = Math.sin(z.heading);
   if (nx !== 0 && vx * nx < 0) vx = -vx;
@@ -471,7 +496,7 @@ function awardNearMiss(game: Game, x: number, y: number): void {
 function stepCollisions(game: Game): void {
   const p = game.player;
   for (const z of game.zombies) {
-    const gap = Math.hypot(z.x - p.x, z.y - p.y) - ZOMBIE_R - p.r;
+    const gap = Math.hypot(z.x - p.x, z.y - p.y) - z.r - p.r;
     if (gap < 0) {
       damage(game, 'zombie', z.x, z.y);
       z.nearCooldown = 2.5;
@@ -509,10 +534,32 @@ function stepPickups(game: Game): void {
   }
 }
 
+function stepAnnouncement(game: Game, dt: number): void {
+  const a = game.level.announcement;
+  if (!a || game.announceIn === 0) return;
+  if (game.announceIn === null) {
+    if (!pointInRect(game.player.x, game.player.y, a.hall)) return;
+    game.announceIn = ANNOUNCE_WARNING;
+    game.events.push({ type: 'announcement' });
+    return;
+  }
+  game.announceIn = Math.max(0, game.announceIn - dt);
+  if (game.announceIn > 0) return;
+  // "Platform change": nobody checks, everybody turns round. The player's own platform is the same as ever.
+  for (const z of game.zombies) {
+    if (z.kind === 'queue' || z.kind === 'rider' || z.kind === 'waiter' || !pointInRect(clamp(z.x, 0, game.level.width), z.y, a.hall)) continue;
+    z.heading += Math.PI;
+    z.turn = 0;
+    z.flash = 1;
+  }
+  game.events.push({ type: 'crowdTurns' });
+}
+
 export function step(game: Game, input: Input, dt: number = STEP): void {
   if (game.status !== 'playing') return;
   game.time += dt;
   stepPlayer(game, input, dt);
+  stepAnnouncement(game, dt);
   for (const z of game.zombies) stepZombie(game, z, dt);
   stepCars(game, dt);
   stepCollisions(game);

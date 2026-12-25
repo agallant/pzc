@@ -366,7 +366,7 @@ function onEvent(e: GameEvent): void {
       break;
     case 'announcement':
       sfx.play('announce');
-      hud.say('Platform change! Everyone but you is about to turn round', 2.8);
+      hud.say('Platform change! Everyone but you is about to turn round', 2.8, true);
       break;
     case 'crowdTurns':
       sfx.play('ping');

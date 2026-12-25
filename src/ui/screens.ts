@@ -84,13 +84,23 @@ const TIPS = [
   'When the loudspeaker chimes, the whole hall is about to turn round. Your platform has not changed.',
 ];
 
+/** What is new on this commute, if anything. Shown whoever you are playing as. */
+const NEWCOMER_TIPS: Record<number, string | undefined> = {
+  [PRAMS_FROM]: TIPS[8],
+  [DANCERS_FROM]: TIPS[9],
+  [ANNOUNCEMENTS_FROM]: TIPS[10],
+};
+
+function tipsFor(level: Level): string[] {
+  const newcomer = NEWCOMER_TIPS[level.number];
+  if (!newcomer) return [tipFor(level)];
+  return level.persona === 'commuter' ? [newcomer] : [PERSONAS[level.persona].blurb, newcomer];
+}
+
 function tipFor(level: Level): string {
   if (level.persona !== 'commuter') return PERSONAS[level.persona].blurb;
   if (level.number === 2) return TIPS[6] as string;
   if (level.number === 3) return TIPS[7] as string;
-  if (level.number === PRAMS_FROM) return TIPS[8] as string;
-  if (level.number === DANCERS_FROM) return TIPS[9] as string;
-  if (level.number === ANNOUNCEMENTS_FROM) return TIPS[10] as string;
   if (level.signMode === 'missing') return 'Signs can go missing. Look for a coloured guidance line on the floor, or pick by elimination.';
   return TIPS[(level.number - 1) % TIPS.length] as string;
 }
@@ -247,7 +257,6 @@ export class Screens {
   }
 
   briefing(level: Level): void {
-    const tip = tipFor(level);
     const persona = PERSONAS[level.persona];
     const twist = level.modifier ? MODIFIERS[level.modifier] : null;
     const who = level.persona === 'commuter' ? '' : `<p class="persona"><b>Today you are:</b> ${esc(persona.name)}</p>`;
@@ -258,7 +267,7 @@ export class Screens {
         <p class="lede">Your train leaves from <b>Platform ${level.platform}</b>, <b>Car ${level.car}</b>. The doors close in <b>${level.timeLimit} seconds</b>.</p>
         ${twist ? `<p class="persona"><b>${esc(twist.name)}:</b> ${esc(twist.blurb)}</p>` : ''}
         ${who}
-        <p class="tip">${esc(tip)}</p>
+        ${tipsFor(level).map((tip) => `<p class="tip">${esc(tip)}</p>`).join('')}
         <button class="btn primary" data-action="go" data-autofocus>Go!</button>
       </div>`,
       { go: () => this.actions.resume() },

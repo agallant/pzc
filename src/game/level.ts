@@ -336,7 +336,7 @@ function buildPlatform(ctx: Ctx, yTop: number, yBot: number): Rect {
         lane: { x: 0, y: yTop, w: WORLD_W, h: len },
       });
     }
-    queueAvoid.push({ x: doorX(i) - 1.2, y: yTop + TRAIN_H, w: 2.4, h: Math.max(6.5, 1.3 + n * 1.15) });
+    queueAvoid.push({ x: doorX(i) - 1.2, y: yTop + TRAIN_H, w: 2.4, h: 6.5 * (ctx.modifier?.crowd ?? 1) });
   }
   spawnWanderers(
     ctx,

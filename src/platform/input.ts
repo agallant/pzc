@@ -5,9 +5,9 @@ const DEAD_ZONE = 6;
 /** A second touch this soon after the last one lifted, and this close to it, is a double tap. */
 const DOUBLE_TAP_MS = 320;
 const DOUBLE_TAP_PX = 70;
-/** Only a quick touch can be the first tap, so letting go of a long drag and grabbing again does not run. */
+/** Only a quick touch that stays put can be the first tap, so letting go of a drag and grabbing again does not run. */
 const TAP_MS = 250;
-
+const TAP_SLOP_PX = 20;
 
 export interface StickView {
   active: boolean;
@@ -30,7 +30,11 @@ export class Controls {
   doubleTapRun = false;
   private stickRun = false;
   private downAt = 0;
-  private lastTap = { at: -Infinity, x: 0, y: 0 };
+  private downX = 0;
+  private downY = 0;
+  /** The touch has moved too far to be a tap. */
+  private dragged = false;
+  private lastTap: { at: number; x: number; y: number } | null = null;
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     canvas.addEventListener('pointerdown', this.onDown);
@@ -103,7 +107,12 @@ export class Controls {
     this.canvas.setPointerCapture(e.pointerId);
     this.downAt = e.timeStamp;
     const tap = this.lastTap;
-    this.stickRun = this.doubleTapRun && e.timeStamp - tap.at < DOUBLE_TAP_MS && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < DOUBLE_TAP_PX;
+    this.stickRun =
+      this.doubleTapRun && tap !== null && e.timeStamp - tap.at < DOUBLE_TAP_MS && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < DOUBLE_TAP_PX;
+    this.lastTap = null;
+    this.downX = e.clientX;
+    this.downY = e.clientY;
+    this.dragged = false;
     const s = this.stick;
     s.active = true;
     s.ox = s.x = e.clientX;
@@ -112,6 +121,7 @@ export class Controls {
 
   private onMove = (e: PointerEvent): void => {
     if (e.pointerId !== this.pointerId) return;
+    if (Math.hypot(e.clientX - this.downX, e.clientY - this.downY) > TAP_SLOP_PX) this.dragged = true;
     const s = this.stick;
     s.x = e.clientX;
     s.y = e.clientY;
@@ -130,7 +140,8 @@ export class Controls {
     this.pointerId = null;
     this.stick.active = false;
     this.stickRun = false;
-    if (e.timeStamp - this.downAt < TAP_MS) this.lastTap = { at: e.timeStamp, x: e.clientX, y: e.clientY };
+    // A cancelled touch was taken over by the system, so it is not a tap either.
+    if (e.type === 'pointerup' && !this.dragged && e.timeStamp - this.downAt < TAP_MS) this.lastTap = { at: e.timeStamp, x: e.clientX, y: e.clientY };
   };
 
   private onKey = (down: boolean) => (e: KeyboardEvent) => {

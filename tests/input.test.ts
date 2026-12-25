@@ -43,6 +43,38 @@ describe('one-handed running', () => {
     }
   });
 
+  it('does not take a cancelled touch, a flick or a tap from before a drag for the first tap', () => {
+    // Taken over by the system.
+    touch('pointerdown', 1000);
+    touch('pointercancel', 1080);
+    touch('pointerdown', 1200);
+    expect(controls.read().sprint).toBe(false);
+    touch('pointerup', 5000);
+    // A quick flick to walk, even one that comes back to where it began.
+    touch('pointerdown', 10_000);
+    touch('pointermove', 10_050, 100, 40);
+    touch('pointermove', 10_090, 100, 100);
+    touch('pointerup', 10_100);
+    touch('pointerdown', 10_200);
+    expect(controls.read().sprint).toBe(false);
+    touch('pointerup', 15_000);
+    // A tap, then a drag, then a new touch while the tap is still recent.
+    touch('pointerdown', 20_000);
+    touch('pointerup', 20_010);
+    touch('pointerdown', 20_020);
+    touch('pointerup', 20_280);
+    touch('pointerdown', 20_300);
+    expect(controls.read().sprint).toBe(false);
+  });
+
+  it('allows for a thumb that wobbles', () => {
+    touch('pointerdown', 1000);
+    touch('pointermove', 1040, 106, 95);
+    touch('pointerup', 1080, 106, 95);
+    touch('pointerdown', 1200);
+    expect(controls.read().sprint).toBe(true);
+  });
+
   it('is off unless asked for', () => {
     controls.doubleTapRun = false;
     touch('pointerdown', 1000);
